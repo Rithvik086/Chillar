@@ -1,4 +1,4 @@
--- Minimal stand-in for the parts of a Supabase project that schema.sql depends on.
+-- Minimal stand-in for the parts of a Supabase project that the migrations depend on.
 -- Test-only: never run this against a real project.
 CREATE ROLE anon NOLOGIN;
 CREATE ROLE authenticated NOLOGIN;
@@ -20,3 +20,9 @@ CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$
     nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'sub'
   )::uuid
 $$;
+
+-- A new Supabase project gives its API roles full access to everything created later. Migrations
+-- have to take that away again, so the tests must start from the same place.
+ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON TABLES TO anon, authenticated, service_role;
+ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON SEQUENCES TO anon, authenticated, service_role;
+ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON FUNCTIONS TO anon, authenticated, service_role;

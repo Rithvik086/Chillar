@@ -1,3 +1,20 @@
+-- Baseline: the public schema as it was when migrations began, dumped from the live project.
+-- The live project already has all of this. Never run it there: mark it as applied instead, with
+--   supabase migration repair 20261101000000 --status applied --remote
+DO $$
+BEGIN
+  IF to_regclass('public.profiles') IS NOT NULL THEN
+    RAISE EXCEPTION 'The baseline schema already exists. Mark this migration as applied instead of running it.';
+  END IF;
+END;
+$$;
+
+-- The live project was created without Supabase's usual default grants to its API roles. A new
+-- project has them, and every table below would inherit them.
+ALTER DEFAULT PRIVILEGES IN SCHEMA "public" REVOKE ALL ON TABLES FROM "anon", "authenticated", "service_role";
+ALTER DEFAULT PRIVILEGES IN SCHEMA "public" REVOKE ALL ON SEQUENCES FROM "anon", "authenticated", "service_role";
+ALTER DEFAULT PRIVILEGES IN SCHEMA "public" REVOKE ALL ON FUNCTIONS FROM "anon", "authenticated", "service_role";
+
 
 
 
@@ -1525,7 +1542,9 @@ ALTER DEFAULT PRIVILEGES FOR ROLE "postgres" IN SCHEMA "public" GRANT REFERENCES
 ALTER DEFAULT PRIVILEGES FOR ROLE "postgres" IN SCHEMA "public" GRANT REFERENCES,TRIGGER,TRUNCATE,MAINTAIN ON TABLES TO "authenticated";
 ALTER DEFAULT PRIVILEGES FOR ROLE "postgres" IN SCHEMA "public" GRANT REFERENCES,TRIGGER,TRUNCATE,MAINTAIN ON TABLES TO "service_role";
 
+-- The dump covers only the public schema, so the sign-up trigger is recorded here.
+CREATE TRIGGER "on_auth_user_created_chillar" AFTER INSERT ON "auth"."users"
+  FOR EACH ROW EXECUTE FUNCTION "public"."handle_new_auth_user"();
 
-
-
-
+-- The dump sets session options such as row_security; later migrations need the defaults.
+RESET ALL;
