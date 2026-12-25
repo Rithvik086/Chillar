@@ -16,7 +16,7 @@ import { GroupList } from "@/features/dashboard/components/GroupList";
 import { RecentActivity } from "@/features/dashboard/components/RecentActivity";
 import { useDashboard } from "@/features/dashboard/hooks/useDashboard";
 import { dashboardColors } from "@/features/dashboard/theme";
-import { firstName } from "@/features/dashboard/utils/dashboard.formatters";
+import { firstName, greeting } from "@/features/dashboard/utils/dashboard.formatters";
 import { BottomNav } from "@/shared/navigation/BottomNav";
 
 export default function AppHomeScreen(): ReactElement {
@@ -45,7 +45,7 @@ export default function AppHomeScreen(): ReactElement {
         <View style={styles.welcome}>
           <Text style={styles.brand}>Chillar</Text>
           <Text style={styles.greeting}>
-            Good morning, {firstName(displayName)}!
+            {greeting(new Date().getHours())}, {firstName(displayName)}!
           </Text>
         </View>
         {isLoading ? (
@@ -87,7 +87,7 @@ export default function AppHomeScreen(): ReactElement {
           </>
         ) : null}
       </ScrollView>
-      <BottomNav />
+      <BottomNav active="home" />
     </SafeAreaView>
   );
 }

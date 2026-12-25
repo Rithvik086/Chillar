@@ -1,26 +1,17 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { cancelSettlement, confirmSettlement, recordSettlement, rejectSettlement } from "./settlement.service";
 
-const { from } = vi.hoisted(() => ({ from: vi.fn() }));
-vi.mock("../../utils/supabase", () => ({ supabase: { from } }));
+const { from, rpc } = vi.hoisted(() => ({ from: vi.fn(), rpc: vi.fn() }));
+vi.mock("../../utils/supabase", () => ({ supabase: { from, rpc } }));
 const { calculateGroupBalances } = vi.hoisted(() => ({ calculateGroupBalances: vi.fn() }));
 vi.mock("../balances/balance.service", () => ({ calculateGroupBalances }));
 
 const groupId = "11111111-1111-4111-8111-111111111111";
-const sender = "22222222-2222-4222-8222-222222222222";
 const recipient = "33333333-3333-4333-8333-333333333333";
 const paymentId = "44444444-4444-4444-8444-444444444444";
+const clientRequestId = "55555555-5555-4555-8555-555555555555";
 
 beforeEach(() => vi.clearAllMocks());
-
-function insertQuery(result: unknown) {
-  const query = { insert: vi.fn(), select: vi.fn(), single: vi.fn() };
-  query.insert.mockReturnValue(query);
-  query.select.mockReturnValue(query);
-  query.single.mockResolvedValue(result);
-  from.mockReturnValue(query);
-  return query;
-}
 
 function updateQuery(result: unknown) {
   const query = { update: vi.fn(), eq: vi.fn(), select: vi.fn(), maybeSingle: vi.fn() };
@@ -33,20 +24,17 @@ function updateQuery(result: unknown) {
 }
 
 describe("settlement service", () => {
-  it("records a pending payment through the payments table policy", async () => {
+  it("records a payment through the idempotent RPC, without sending a sender", async () => {
     const row = { id: paymentId, status: "pending" };
-    const query = insertQuery({ data: row, error: null });
-    await expect(recordSettlement({ groupId, fromUserId: sender, toUserId: recipient, amountPaise: 500, method: "upi" })).resolves.toEqual(row);
-    expect(query.insert).toHaveBeenCalledWith({
-      group_id: groupId,
-      from_user_id: sender,
-      to_user_id: recipient,
-      amount_paise: 500,
-      currency: "INR",
-      method: "upi",
-      status: "pending",
-      note: null,
-      created_by: sender,
+    rpc.mockReturnValue({ single: vi.fn().mockResolvedValue({ data: row, error: null }) });
+    await expect(recordSettlement({ groupId, toUserId: recipient, amountPaise: 500, method: "upi", clientRequestId })).resolves.toEqual(row);
+    expect(rpc).toHaveBeenCalledWith("record_payment", {
+      p_group_id: groupId,
+      p_to_user_id: recipient,
+      p_amount_paise: 500,
+      p_client_request_id: clientRequestId,
+      p_method: "upi",
+      p_note: undefined,
     });
   });
 
@@ -67,8 +55,27 @@ describe("settlement service", () => {
     await expect(cancelSettlement()).rejects.toThrow(/not supported/);
   });
 
-  it("rejects unsafe amounts and duplicate-submission prevention is not durable", async () => {
-    await expect(recordSettlement({ groupId, fromUserId: sender, toUserId: recipient, amountPaise: Number.MAX_SAFE_INTEGER + 1 })).rejects.toThrow();
-    expect(from).not.toHaveBeenCalled();
+  it("treats a repeated confirmation as success and explains other outcomes", async () => {
+    calculateGroupBalances.mockResolvedValue({ balances: [], debts: [] });
+    const resolveWith = (existing: unknown) => {
+      const query = updateQuery(null);
+      query.maybeSingle.mockResolvedValueOnce({ data: null, error: null }).mockResolvedValueOnce({ data: existing, error: null });
+    };
+    resolveWith({ id: paymentId, group_id: groupId, status: "confirmed" });
+    await expect(confirmSettlement(paymentId)).resolves.toMatchObject({ payment: { status: "confirmed" } });
+    resolveWith({ id: paymentId, status: "rejected" });
+    await expect(confirmSettlement(paymentId)).rejects.toMatchObject({ kind: "conflict" });
+    resolveWith({ id: paymentId, status: "pending" });
+    await expect(confirmSettlement(paymentId)).rejects.toMatchObject({ kind: "permission" });
+    resolveWith(null);
+    await expect(confirmSettlement(paymentId)).rejects.toMatchObject({ kind: "not_found" });
+  });
+
+  it("rejects unsafe amounts and a missing request ID before any network call", async () => {
+    const input = { groupId, toUserId: recipient, amountPaise: 500, clientRequestId };
+    await expect(recordSettlement({ ...input, amountPaise: Number.MAX_SAFE_INTEGER + 1 })).rejects.toMatchObject({ kind: "invalid_data" });
+    await expect(recordSettlement({ ...input, amountPaise: 100_000_000_001 })).rejects.toMatchObject({ kind: "invalid_data" });
+    await expect(recordSettlement({ ...input, clientRequestId: "" })).rejects.toMatchObject({ kind: "invalid_data" });
+    expect(rpc).not.toHaveBeenCalled();
   });
 });

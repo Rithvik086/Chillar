@@ -29,7 +29,11 @@ export function BalanceSummary({
         {formatRupees(balance, true)}
       </Text>
       <Text style={styles.summary}>
-        {balance >= 0 ? "Overall you are owed" : "Overall you owe"}
+        {balance === 0
+          ? "You are settled up overall"
+          : balance > 0
+            ? "Overall you are owed"
+            : "Overall you owe"}
       </Text>
       <View style={styles.breakdown}>
         <View>

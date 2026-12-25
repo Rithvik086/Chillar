@@ -1,5 +1,8 @@
-import { describe, expect, it } from "vitest";
-import { buildGroupActivities, expenseImpactForUser } from "./group-detail";
+import { describe, expect, it, vi } from "vitest";
+import { expenseImpactForUser } from "@/services/balances/balance.service";
+import { buildGroupActivities } from "./group-detail";
+
+vi.mock("@/utils/supabase", () => ({ supabase: {} }));
 
 const userId = "11111111-1111-4111-8111-111111111111";
 const otherUserId = "22222222-2222-4222-8222-222222222222";
@@ -40,6 +43,7 @@ describe("group detail activity mapping", () => {
         id: "55555555-5555-4555-8555-555555555555",
         group_id: "44444444-4444-4444-8444-444444444444",
         amount_paise: 400,
+        client_request_id: null,
         confirmed_at: null,
         created_at: "2026-01-04T00:00:00Z",
         created_by: otherUserId,
@@ -53,7 +57,7 @@ describe("group detail activity mapping", () => {
       }],
       userId,
     );
-    expect(activities[0]).toMatchObject({ kind: "settlement", impactPaise: null });
-    expect(activities[1]).toMatchObject({ kind: "expense", voided: true });
+    expect(activities[0]).toMatchObject({ kind: "settlement", impactPaise: null, statusLabel: "Pending" });
+    expect(activities[1]).toMatchObject({ kind: "expense", voided: true, impactPaise: null, statusLabel: "Voided" });
   });
 });

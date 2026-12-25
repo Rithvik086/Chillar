@@ -1,38 +1,30 @@
+import { compareNewestFirst, fetchAllById, PAGE_SIZE } from "@/services/pagination";
 import { supabase } from "@/utils/supabase";
 import type { Database } from "@/types/database.types";
 
 type GroupRow = Database["public"]["Tables"]["groups"]["Row"];
-type GroupMemberRow = Database["public"]["Tables"]["group_members"]["Row"];
 
 export interface UserGroup {
   group: GroupRow;
   memberCount: number;
 }
 
-export async function fetchUserGroups(userId: string): Promise<UserGroup[]> {
-  const { data: membershipData, error: membershipError } = await supabase
-    .from("group_members")
-    .select("*")
-    .eq("user_id", userId)
-    .eq("status", "active");
-  if (membershipError) throw membershipError;
-
-  const memberships = membershipData as unknown as GroupMemberRow[];
-  if (memberships.length === 0) return [];
-
-  const groupIds = memberships.map(({ group_id }) => group_id);
-  const [{ data: groupData, error: groupError }, { data: memberData, error: memberError }] =
-    await Promise.all([
-      supabase.from("groups").select("*").in("id", groupIds),
-      supabase.from("group_members").select("*").in("group_id", groupIds).eq("status", "active"),
-    ]);
-  if (groupError) throw groupError;
-  if (memberError) throw memberError;
-
-  const groups = groupData as unknown as GroupRow[];
-  const members = memberData as unknown as GroupMemberRow[];
-  return groups.map((group) => ({
-    group,
-    memberCount: members.filter((member) => member.group_id === group.id).length,
-  }));
+/** Groups the signed-in user is an active member of; row level security does the filtering. */
+export async function fetchUserGroups(): Promise<UserGroup[]> {
+  const rows = await fetchAllById<GroupRow & { group_members: { user_id: string }[] }>((afterId) => {
+    let query = supabase
+      .from("groups")
+      .select("*, group_members(user_id)")
+      .eq("group_members.status", "active");
+    if (afterId !== null) query = query.gt("id", afterId);
+    return query.order("id").limit(PAGE_SIZE);
+  });
+  return rows
+    .map(({ group_members: members, ...group }) => ({ group, memberCount: members.length }))
+    .sort((a, b) =>
+      compareNewestFirst(
+        { id: a.group.id, createdAt: a.group.created_at },
+        { id: b.group.id, createdAt: b.group.created_at },
+      ),
+    );
 }

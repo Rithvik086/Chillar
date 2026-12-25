@@ -19,6 +19,8 @@ export function useCreateGroup(): {
     try {
       return await createGroup(input);
     } catch (submitError) {
+      // Stays locked after a success, so a second tap cannot create another group.
+      submittingRef.current = false;
       setError(submitError instanceof Error ? submitError.message : "Unable to create the group.");
       return null;
     } finally {

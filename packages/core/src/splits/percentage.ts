@@ -70,8 +70,10 @@ export function splitByPercentage(
   });
   let remainder =
     totalAmount - result.reduce((sum, split) => sum + split.amountOwed, 0);
-  for (const split of result) {
+  for (const [index, split] of result.entries()) {
     if (remainder === 0) break;
+    // A participant at 0% owes nothing, so never receives a leftover paisa.
+    if (entries[index].basisPoints === 0) continue;
     split.amountOwed += 1;
     remainder -= 1;
   }

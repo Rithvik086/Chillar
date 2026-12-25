@@ -1,12 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
-import { calculateGroupBalances } from "./balance.service";
+import { calculateGroupBalances, paymentImpactForUser } from "./balance.service";
 
-const { fetchGroupExpenses, from } = vi.hoisted(() => ({
+const { fetchGroupExpenses, fetchPaymentsForGroups } = vi.hoisted(() => ({
   fetchGroupExpenses: vi.fn(),
-  from: vi.fn(),
+  fetchPaymentsForGroups: vi.fn(),
 }));
-vi.mock("../expenses/expense.repository", () => ({ fetchGroupExpenses }));
-vi.mock("../../utils/supabase", () => ({ supabase: { from } }));
+vi.mock("@/services/expenses/expense.repository", () => ({ fetchGroupExpenses }));
+vi.mock("@/services/settlements/payment.repository", () => ({ fetchPaymentsForGroups }));
 
 const groupId = "11111111-1111-4111-8111-111111111111";
 const payerA = "22222222-2222-4222-8222-222222222222";
@@ -41,6 +41,7 @@ function payment(from_user_id: string, to_user_id: string, amount_paise: number,
     confirmed_at: status === "confirmed" ? "2026-01-01T00:00:00Z" : null,
     created_at: "2026-01-01T00:00:00Z",
     updated_at: "2026-01-01T00:00:00Z",
+    client_request_id: null,
   };
 }
 
@@ -52,11 +53,7 @@ describe("calculateGroupBalances", () => {
         [{ userId: participantA, amountOwed: 700 }, { userId: participantB, amountOwed: 300 }],
       ),
     ]);
-    const query = { select: vi.fn(), eq: vi.fn(), order: vi.fn() };
-    query.select.mockReturnValue(query);
-    query.eq.mockReturnValue(query);
-    query.order.mockResolvedValue({ data: [], error: null });
-    from.mockReturnValue(query);
+    fetchPaymentsForGroups.mockResolvedValue([]);
     const result = await calculateGroupBalances(groupId);
     expect(result.balances).toEqual([
       { userId: payerA, balance: 600 },
@@ -73,11 +70,7 @@ describe("calculateGroupBalances", () => {
         [{ userId: participantA, amountOwed: 500 }, { userId: participantB, amountOwed: 500 }],
       ),
     ]);
-    const query = { select: vi.fn(), eq: vi.fn(), order: vi.fn() };
-    query.select.mockReturnValue(query);
-    query.eq.mockReturnValue(query);
-    query.order.mockResolvedValue({ data: [], error: null });
-    from.mockReturnValue(query);
+    fetchPaymentsForGroups.mockResolvedValue([]);
     const result = await calculateGroupBalances(groupId);
     expect(result.balances).toEqual([
       { userId: payerA, balance: 1000 },
@@ -90,19 +83,12 @@ describe("calculateGroupBalances", () => {
     fetchGroupExpenses.mockResolvedValue([
       expense([{ userId: payerA, amountPaid: 1000 }], [{ userId: participantA, amountOwed: 1000 }]),
     ]);
-    const query = { select: vi.fn(), eq: vi.fn(), order: vi.fn() };
-    query.select.mockReturnValue(query);
-    query.eq.mockReturnValue(query);
-    query.order.mockResolvedValue({
-      data: [
+    fetchPaymentsForGroups.mockResolvedValue([
         payment(participantA, payerA, 400, "confirmed"),
         payment(participantA, payerA, 100, "pending"),
         payment(participantA, payerA, 100, "rejected"),
         payment(participantA, payerA, 100, "cancelled"),
-      ],
-      error: null,
-    });
-    from.mockReturnValue(query);
+      ]);
     const result = await calculateGroupBalances(groupId);
     expect(result.balances).toEqual([
       { userId: payerA, balance: 600 },
@@ -115,25 +101,45 @@ describe("calculateGroupBalances", () => {
       expense([{ userId: payerA, amountPaid: 1000 }], [{ userId: participantA, amountOwed: 1000 }]),
       expense([{ userId: payerB, amountPaid: 1000 }], [{ userId: participantB, amountOwed: 1000 }], "voided"),
     ]);
-    const query = { select: vi.fn(), eq: vi.fn(), order: vi.fn() };
-    query.select.mockReturnValue(query);
-    query.eq.mockReturnValue(query);
-    query.order.mockResolvedValue({ data: [], error: null });
-    from.mockReturnValue(query);
+    fetchPaymentsForGroups.mockResolvedValue([]);
     const result = await calculateGroupBalances(groupId);
     expect(result.debts).toEqual([{ fromUserId: participantA, toUserId: payerA, amount: 1000 }]);
   });
 
   it("rejects unsafe payment paise values", async () => {
     fetchGroupExpenses.mockResolvedValue([]);
-    const query = { select: vi.fn(), eq: vi.fn(), order: vi.fn() };
-    query.select.mockReturnValue(query);
-    query.eq.mockReturnValue(query);
-    query.order.mockResolvedValue({
-      data: [payment(participantA, payerA, Number.MAX_SAFE_INTEGER + 1, "confirmed")],
-      error: null,
-    });
-    from.mockReturnValue(query);
+    fetchPaymentsForGroups.mockResolvedValue([payment(participantA, payerA, Number.MAX_SAFE_INTEGER + 1, "confirmed")]);
     await expect(calculateGroupBalances(groupId)).rejects.toThrow();
+  });
+
+  it("keeps a group readable after equal repeated payments and an overpayment", async () => {
+    fetchGroupExpenses.mockResolvedValue([
+      expense([{ userId: payerA, amountPaid: 1000 }], [{ userId: participantA, amountOwed: 1000 }]),
+    ]);
+    fetchPaymentsForGroups.mockResolvedValue([
+      payment(participantA, payerA, 400, "confirmed"),
+      payment(participantA, payerA, 400, "confirmed"),
+      payment(participantA, payerA, 400, "confirmed"),
+    ]);
+    const { balances, debts } = await calculateGroupBalances(groupId);
+    expect(balances).toEqual([{ userId: payerA, balance: -200 }, { userId: participantA, balance: 200 }]);
+    expect(debts).toEqual([{ fromUserId: payerA, toUserId: participantA, amount: 200 }]);
+  });
+
+  it("applies a payment to someone who has no active expenses", async () => {
+    fetchGroupExpenses.mockResolvedValue([]);
+    fetchPaymentsForGroups.mockResolvedValue([payment(participantA, payerA, 300, "confirmed")]);
+    const { balances } = await calculateGroupBalances(groupId);
+    expect(balances).toEqual([{ userId: participantA, balance: 300 }, { userId: payerA, balance: -300 }]);
+  });
+});
+
+describe("paymentImpactForUser", () => {
+  it("matches the effect of the payment on each person's balance", () => {
+    const confirmed = payment(participantA, payerA, 400, "confirmed");
+    expect(paymentImpactForUser(confirmed, participantA)).toBe(400);
+    expect(paymentImpactForUser(confirmed, payerA)).toBe(-400);
+    expect(paymentImpactForUser(confirmed, payerB)).toBe(0);
+    expect(paymentImpactForUser(payment(participantA, payerA, 400, "pending"), participantA)).toBe(0);
   });
 });
