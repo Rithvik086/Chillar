@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { formatRupees } from "@/features/dashboard/utils/dashboard.formatters";
+import { formatRupees } from "@/shared/format";
 import { calculateDashboardTotals } from "@/features/dashboard/utils/dashboard.calculations";
 import { fetchDashboard } from "./dashboard.service";
 

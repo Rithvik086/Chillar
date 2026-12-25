@@ -1,87 +1,68 @@
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, useWindowDimensions, View, type ViewStyle } from "react-native";
 import type { ReactElement } from "react";
-import { dashboardColors } from "@/features/dashboard/theme";
-import { formatRupees } from "@/features/dashboard/utils/dashboard.formatters";
+import { balanceTone, formatRupees } from "@/shared/format";
+import { colors, CONTENT_WIDTH, radius, space } from "@/shared/theme";
+import { AppText } from "@/shared/ui/AppText";
+import { FittedAmount } from "@/shared/ui/FittedAmount";
 
-export function BalanceSummary({
-  balance,
-  owe,
-  owed,
-}: {
-  balance: number;
-  owe: number;
-  owed: number;
-}): ReactElement {
+export function BalanceSummary({ balance, owe, owed }: { balance: number; owe: number; owed: number }): ReactElement {
+  const { width, fontScale } = useWindowDimensions();
+  const [oweText, owedText] = [formatRupees(owe), formatRupees(owed)];
+  // Side by side while both amounts fit, otherwise one under the other.
+  const isStacked = (oweText.length + owedText.length) * 13 * fontScale > Math.min(width, CONTENT_WIDTH) - 90;
   return (
-    <View style={styles.card}>
-      <Text style={styles.eyebrow}>TOTAL BALANCE</Text>
-      <Text
-        style={[
-          styles.total,
-          {
-            color:
-              balance >= 0
-                ? dashboardColors.positive
-                : dashboardColors.negative,
-          },
-        ]}
-      >
-        {formatRupees(balance, true)}
-      </Text>
-      <Text style={styles.summary}>
-        {balance === 0
-          ? "You are settled up overall"
-          : balance > 0
-            ? "Overall you are owed"
-            : "Overall you owe"}
-      </Text>
-      <View style={styles.breakdown}>
-        <View>
-          <Text style={styles.label}>You owe</Text>
-          <Text style={[styles.amount, { color: dashboardColors.negative }]}>
-            {formatRupees(owe)}
-          </Text>
+    <View style={styles.panel}>
+      <View>
+        <AppText variant="label" tone="muted">
+          {balance === 0 ? "You're settled up overall" : balance > 0 ? "Overall, you're owed" : "Overall, you owe"}
+        </AppText>
+        <FittedAmount tone={balance === 0 ? "ink" : balanceTone(balance)}>{formatRupees(Math.abs(balance))}</FittedAmount>
+      </View>
+      {owe > 0 || owed > 0 ? (
+        // The two sides in proportion. The figures below say the same in words.
+        <View accessible={false} aria-hidden style={styles.scale}>
+          {owe > 0 ? <View style={[styles.share, { flex: owe, backgroundColor: colors.accent }]} /> : null}
+          {owed > 0 ? <View style={[styles.share, { flex: owed, backgroundColor: colors.primary }]} /> : null}
         </View>
-        <View>
-          <Text style={styles.label}>You're owed</Text>
-          <Text style={[styles.amount, { color: dashboardColors.positive }]}>
-            {formatRupees(owed)}
-          </Text>
-        </View>
+      ) : null}
+      <View style={isStacked ? styles.stack : styles.sides}>
+        <Side label="You owe" amount={oweText} color={colors.accent} style={isStacked ? styles.line : undefined} />
+        <Side label="You're owed" amount={owedText} color={colors.primary} style={isStacked ? styles.line : styles.end} />
       </View>
     </View>
   );
 }
 
+function Side({ label, amount, color, style }: { label: string; amount: string; color: string; style?: ViewStyle }): ReactElement {
+  return (
+    <View style={[styles.side, style]}>
+      <View style={styles.key}>
+        <View style={[styles.swatch, { backgroundColor: color }]} />
+        <AppText variant="label" tone="muted">{label}</AppText>
+      </View>
+      <AppText variant="amountMedium">{amount}</AppText>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
-  card: {
+  panel: {
+    gap: space.lg,
     padding: 18,
-    borderRadius: 10,
     borderWidth: 1,
-    borderColor: dashboardColors.border,
-    backgroundColor: dashboardColors.surface,
+    borderTopWidth: 4,
+    borderColor: colors.line,
+    borderTopColor: colors.primary,
+    borderRadius: radius.panel,
+    backgroundColor: colors.surface,
   },
-  eyebrow: {
-    color: dashboardColors.secondary,
-    fontSize: 12,
-    fontWeight: "700",
-    letterSpacing: 1.2,
-  },
-  total: { fontSize: 30, fontWeight: "800", marginTop: 4 },
-  summary: {
-    color: dashboardColors.secondary,
-    fontSize: 15,
-    fontWeight: "600",
-    marginTop: 2,
-  },
-  breakdown: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    marginTop: 18,
-    paddingTop: 14,
-    borderTopWidth: 1,
-    borderTopColor: dashboardColors.border,
-  },
-  label: { color: dashboardColors.secondary, fontSize: 14 },
-  amount: { fontSize: 20, fontWeight: "700", marginTop: 5 },
+  scale: { flexDirection: "row", gap: 3, height: 10 },
+  share: { minWidth: 6, borderRadius: 3 },
+  sides: { flexDirection: "row", justifyContent: "space-between", gap: space.lg },
+  stack: { gap: space.sm },
+  side: { gap: 2 },
+  end: { alignItems: "flex-end" },
+  line: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between" },
+  key: { flexDirection: "row", alignItems: "center", gap: 6 },
+  swatch: { width: 10, height: 10, borderRadius: 2 },
 });

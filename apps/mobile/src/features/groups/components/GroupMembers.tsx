@@ -1,97 +1,33 @@
-import { Pressable, StyleSheet, Text, View } from "react-native";
-import type { ReactElement } from "react";
-import { dashboardColors } from "@/features/dashboard/theme";
-import {
-  formatRupees,
-  initials,
-} from "@/features/dashboard/utils/dashboard.formatters";
+import { useState, type ReactElement } from "react";
 import type { GroupMember } from "@/features/groups/types/group-detail.types";
+import { balanceTone, formatRupees } from "@/shared/format";
+import { Avatar } from "@/shared/ui/Avatar";
+import { Ledger } from "@/shared/ui/Ledger";
+import { Section } from "@/shared/ui/Section";
 
-export function GroupMembers({
-  members,
-  onViewAll,
-}: {
-  members: readonly GroupMember[];
-  onViewAll?: () => void;
-}): ReactElement {
+const SHOWN_AT_FIRST = 5;
+
+export function GroupMembers({ members, userId }: { members: readonly GroupMember[]; userId: string | undefined }): ReactElement {
+  const [showAll, setShowAll] = useState(false);
+  const visible = showAll ? members : members.slice(0, SHOWN_AT_FIRST);
   return (
-    <View style={styles.section}>
-      <View style={styles.heading}>
-        <Text style={styles.title}>Members</Text>
-        {onViewAll ? (
-          <Pressable onPress={onViewAll}>
-            <Text style={styles.link}>View all</Text>
-          </Pressable>
-        ) : null}
-      </View>
-      {members.slice(0, 5).map((member) => (
-        <View key={member.id} style={styles.row}>
-          <View style={styles.avatar}>
-            <Text style={styles.avatarText}>
-              {initials(member.name).slice(0, 2)}
-            </Text>
-          </View>
-          <View style={styles.name}>
-            <Text style={styles.memberName}>{member.name}</Text>
-            {member.role === "admin" ? (
-              <Text style={styles.role}>Admin</Text>
-            ) : null}
-          </View>
-          <Text
-            style={[
-              styles.balance,
-              {
-                color:
-                  member.balance >= 0
-                    ? dashboardColors.positive
-                    : dashboardColors.negative,
-              },
-            ]}
-          >
-            {member.balance === 0
-              ? "Settled"
-              : `${member.balance > 0 ? "+" : "-"}${formatRupees(Math.abs(member.balance))}`}
-          </Text>
-        </View>
-      ))}
-    </View>
+    <Section
+      title="Members"
+      action={members.length > SHOWN_AT_FIRST
+        ? { label: showAll ? "Show fewer" : `Show all ${members.length}`, onPress: () => setShowAll(!showAll) }
+        : undefined}
+    >
+      <Ledger
+        entries={visible.map((member) => ({
+          key: member.id,
+          leading: <Avatar name={member.name} imageUrl={member.avatarUrl} />,
+          title: member.id === userId ? `${member.name} (you)` : member.name,
+          detail: member.role === "admin" ? "Admin" : undefined,
+          amount: formatRupees(Math.abs(member.balance)),
+          amountTone: balanceTone(member.balance),
+          amountDetail: member.balance === 0 ? "Settled up" : member.balance > 0 ? "Is owed" : "Owes",
+        }))}
+      />
+    </Section>
   );
 }
-
-const styles = StyleSheet.create({
-  section: { gap: 10 },
-  heading: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-  },
-  title: { color: dashboardColors.text, fontSize: 19, fontWeight: "700" },
-  link: { color: dashboardColors.primary, fontSize: 13, fontWeight: "700" },
-  row: {
-    minHeight: 52,
-    flexDirection: "row",
-    alignItems: "center",
-    padding: 9,
-    borderWidth: 1,
-    borderColor: dashboardColors.border,
-    borderRadius: 8,
-    backgroundColor: dashboardColors.surface,
-  },
-  avatar: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: dashboardColors.subtle,
-  },
-  avatarText: {
-    color: dashboardColors.secondary,
-    fontSize: 12,
-    fontWeight: "700",
-  },
-  name: { flex: 1, marginLeft: 10 },
-  memberName: { color: dashboardColors.text, fontWeight: "600" },
-  role: { color: dashboardColors.muted, fontSize: 11, marginTop: 2 },
-  balance: { fontSize: 13, fontWeight: "700" },
-});

@@ -1,72 +1,28 @@
-import { Link } from "expo-router";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { useRouter } from "expo-router";
+import { Pressable, StyleSheet, View } from "react-native";
 import type { ReactElement } from "react";
-import { dashboardColors } from "@/features/dashboard/theme";
-import { initials } from "@/features/dashboard/utils/dashboard.formatters";
+import { space, TOUCH_TARGET } from "@/shared/theme";
+import { Avatar } from "@/shared/ui/Avatar";
+import { Wordmark } from "@/shared/ui/Wordmark";
 
-export function DashboardHeader({
-  displayName,
-}: {
-  displayName: string;
-}): ReactElement {
+export function DashboardHeader({ displayName, avatarUrl }: { displayName: string; avatarUrl?: string }): ReactElement {
+  const router = useRouter();
   return (
     <View style={styles.header}>
-      <View style={styles.brand}>
-        <View style={styles.brandMark}>
-          <Text style={styles.brandMarkText}>₹</Text>
-        </View>
-        <Text style={styles.headerTitle}>Home</Text>
-      </View>
-      <Link href="/(app)/profile" asChild>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Open profile"
-          style={styles.avatar}
-        >
-          <Text style={styles.avatarText}>{initials(displayName)}</Text>
-        </Pressable>
-      </Link>
+      <Wordmark height={27} />
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Open profile"
+        onPress={() => router.push("/(app)/profile")}
+        style={styles.profile}
+      >
+        <Avatar name={displayName} imageUrl={avatarUrl} size={36} />
+      </Pressable>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  header: {
-    height: 58,
-    paddingHorizontal: 16,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    borderBottomWidth: 1,
-    borderBottomColor: dashboardColors.border,
-    backgroundColor: dashboardColors.background,
-  },
-  brand: { flexDirection: "row", alignItems: "center", gap: 10 },
-  brandMark: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: dashboardColors.primary,
-  },
-  brandMarkText: {
-    color: dashboardColors.surface,
-    fontSize: 18,
-    fontWeight: "700",
-  },
-  headerTitle: { color: dashboardColors.text, fontSize: 18, fontWeight: "700" },
-  avatar: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: dashboardColors.primary,
-  },
-  avatarText: {
-    color: dashboardColors.surface,
-    fontSize: 12,
-    fontWeight: "700",
-  },
+  header: { height: 60, flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingLeft: space.lg, paddingRight: space.md },
+  profile: { width: TOUCH_TARGET, height: TOUCH_TARGET, alignItems: "center", justifyContent: "center" },
 });

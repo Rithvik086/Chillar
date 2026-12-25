@@ -21,6 +21,7 @@ export async function fetchDashboard(userId: string): Promise<DashboardData> {
   const activities = [
     ...expenses.items.map((expense) => ({
       id: `expense-${expense.id}`,
+      kind: "expense" as const,
       groupId: expense.groupId,
       createdAt: expense.createdAt,
       description: expense.description,
@@ -29,10 +30,11 @@ export async function fetchDashboard(userId: string): Promise<DashboardData> {
     })),
     ...payments.items.map((payment) => ({
       id: `payment-${payment.id}`,
+      kind: "payment" as const,
       groupId: payment.group_id,
       createdAt: payment.created_at,
-      description: payment.note?.trim() || "Settlement",
-      detail: `Initiated by ${payment.created_by === userId ? "you" : "a group member"}`,
+      description: payment.note?.trim() || "Payment",
+      detail: `Recorded by ${payment.created_by === userId ? "you" : "a group member"}`,
       amount: paymentImpactForUser(payment, userId),
     })),
   ].sort(compareNewestFirst);

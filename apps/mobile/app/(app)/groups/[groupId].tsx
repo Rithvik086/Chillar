@@ -1,198 +1,103 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useEffect, useState, type ReactElement } from "react";
-import {
-  ActivityIndicator,
-  Alert,
-  RefreshControl,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { useState, type ReactElement } from "react";
 import { useAuth } from "@/auth/AuthProvider";
-import { dashboardColors } from "@/features/dashboard/theme";
 import { GroupActionButtons } from "@/features/groups/components/GroupActionButtons";
-import { GroupActivityList } from "@/features/groups/components/GroupActivityList";
+import { GroupActivityList, type ActivityFilter } from "@/features/groups/components/GroupActivityList";
 import { GroupBalanceSummary } from "@/features/groups/components/GroupBalanceSummary";
-import { GroupHeader } from "@/features/groups/components/GroupHeader";
 import { GroupMembers } from "@/features/groups/components/GroupMembers";
 import { useGroupDetail } from "@/features/groups/hooks/useGroupDetail";
 import { buildGroupActivities } from "@/features/groups/utils/group-detail";
+import { PendingPaymentList } from "@/features/payments/PendingPaymentList";
+import { usePendingPayments } from "@/features/payments/usePendingPayments";
+import { goBack } from "@/shared/navigation/goBack";
+import { singleParam } from "@/shared/navigation/params";
+import { AppText } from "@/shared/ui/AppText";
+import { Button } from "@/shared/ui/Button";
+import { GroupLabel } from "@/shared/ui/GroupLabel";
+import { IconButton } from "@/shared/ui/IconButton";
+import { Screen } from "@/shared/ui/Screen";
+import { ScreenHeader } from "@/shared/ui/ScreenHeader";
+import { EmptyState, ErrorState, LoadingState, Notice } from "@/shared/ui/States";
 
 export default function GroupDetailScreen(): ReactElement {
   const { user } = useAuth();
   const router = useRouter();
   const params = useLocalSearchParams<{ groupId?: string | string[]; created?: string | string[] }>();
-  const groupId = Array.isArray(params.groupId)
-    ? params.groupId[0]
-    : params.groupId;
+  const groupId = singleParam(params.groupId);
   const { data, error, isLoading, isRefreshing, refresh } = useGroupDetail(groupId, user?.id);
-  const [filter, setFilter] = useState<"all" | "expense" | "settlement">("all");
-  useEffect(() => {
-    if (params.created === "true" || (Array.isArray(params.created) && params.created[0] === "true")) {
-      Alert.alert("Group created", "Your group is ready. Add an expense when you are ready.");
-    }
-  }, [params.created]);
+  const pending = usePendingPayments(user?.id, refresh);
+  const [filter, setFilter] = useState<ActivityFilter>("all");
+  const back = () => goBack(router);
 
-  if (isLoading) {
+  if (!data) {
     return (
-      <StateScreen>
-        <ActivityIndicator color={dashboardColors.primary} />
-        <Text style={styles.stateText}>Loading group...</Text>
-      </StateScreen>
-    );
-  }
-  if (error || !data) {
-    return (
-      <StateScreen>
-        <Text style={styles.errorTitle}>Group unavailable</Text>
-        <Text style={styles.stateText}>
-          {error ?? "This group could not be loaded."}
-        </Text>
-        <Text
-          accessibilityRole="button"
-          onPress={() => router.back()}
-          style={styles.link}
-        >
-          Go back
-        </Text>
-      </StateScreen>
+      <Screen header={<ScreenHeader title="Group" onBack={back} />}>
+        {isLoading ? <LoadingState label="Loading this group" /> : (
+          <ErrorState title="Group unavailable" message={error ?? "This group could not be loaded."} onRetry={refresh} />
+        )}
+      </Screen>
     );
   }
 
-  const activities = buildGroupActivities(
-    data.expenses,
-    data.payments,
-    user?.id ?? "",
-  );
+  const { group, members } = data;
+  const isArchived = group.archivedAt !== null;
+  const canInvite = !isArchived && members.some(({ id, role }) => id === user?.id && role === "admin");
+  const isAlone = members.length === 1;
+  const isEmpty = data.expenses.length === 0 && data.payments.length === 0;
+  const invite = () => router.push({ pathname: "/(app)/groups/[groupId]/invite", params: { groupId: group.id } });
+  const addExpense = () => router.push({ pathname: "/(app)/groups/[groupId]/add-expense", params: { groupId: group.id } });
+  const names = new Map(members.map(({ id, name }) => [id, name]));
+
   return (
-    <SafeAreaView style={styles.safeArea}>
-      <GroupHeader
-        name={data.group.name}
-        memberCount={data.members.length}
-        onBack={() => router.back()}
-        onOptions={() =>
-          Alert.alert(
-            "Group options",
-            "Group management options will be available in a later phase.",
-          )
-        }
-      />
-      <ScrollView
-        contentContainerStyle={styles.content}
-        refreshControl={
-          <RefreshControl
-            refreshing={isRefreshing}
-            onRefresh={refresh}
-            tintColor={dashboardColors.primary}
-          />
-        }
-      >
-        <GroupBalanceSummary
-          totalExpensesPaise={data.totalExpensesPaise}
-          balancePaise={data.userBalancePaise}
+    <Screen
+      header={
+        <ScreenHeader
+          title={group.name}
+          subtitle={`${members.length} ${members.length === 1 ? "member" : "members"}`}
+          onBack={back}
+          leading={<GroupLabel type={group.type} size={42} />}
+          action={canInvite ? <IconButton icon="invite" label="Invite people" onPress={invite} /> : undefined}
         />
-        <GroupActionButtons
-          onAddExpense={() =>
-            Alert.alert(
-              "Add Expense",
-              "The group-specific expense form will be connected in the next phase.",
-            )
-          }
-          onSettleUp={() =>
-            Alert.alert(
-              "Settle Up",
-              "The group-specific settlement form will be connected in the next phase.",
-            )
-          }
-        />
-        <GroupMembers
-          members={data.members}
-          onViewAll={
-            data.members.length > 5
-              ? () =>
-                  Alert.alert(
-                    "Members",
-                    `${data.members.length} active members are in this group.`,
-                  )
-              : undefined
-          }
-        />
-        {data.expenses.length === 0 && data.payments.length === 0 ? (
-          <View style={styles.empty}>
-            <Text style={styles.emptyTitle}>
-              Ready for your first shared expense?
-            </Text>
-            <Text style={styles.emptyText}>
-              Add an expense to start tracking who paid and who owes.
-            </Text>
-            <Text
-              accessibilityRole="button"
-              onPress={() =>
-                Alert.alert(
-                  "Add Expense",
-                  "The group-specific expense form will be connected in the next phase.",
-                )
-              }
-              style={styles.link}
-            >
-              Add your first expense
-            </Text>
-          </View>
-        ) : null}
+      }
+      refreshing={isRefreshing}
+      onRefresh={() => { refresh(); pending.refresh(); }}
+    >
+      {singleParam(params.created) === "true" && isEmpty ? <Notice tone="success">{`${group.name} is ready.`}</Notice> : null}
+      {isArchived ? <Notice tone="warning">This group is archived, so it can't be changed.</Notice> : null}
+      {group.description ? <AppText tone="muted">{group.description}</AppText> : null}
+      {isEmpty ? (
+        <EmptyState
+          picture="expenses"
+          title={isAlone ? "Just you so far" : "No expenses yet"}
+          message={isAlone && canInvite
+            ? "Invite the people you share costs with, then add the first expense."
+            : "Add the first expense to see who paid and who owes."}
+        >
+          {isAlone && canInvite ? <Button label="Invite people" icon="invite" onPress={invite} /> : null}
+          {isArchived ? null : (
+            <Button variant={isAlone && canInvite ? "secondary" : "primary"} label="Add expense" icon="plus" onPress={addExpense} />
+          )}
+        </EmptyState>
+      ) : (
+        <>
+          <GroupBalanceSummary totalExpensesPaise={data.totalExpensesPaise} balancePaise={data.userBalancePaise} />
+          {isArchived ? null : (
+            <GroupActionButtons
+              onAddExpense={addExpense}
+              onSettleUp={isAlone ? undefined : () => router.push({ pathname: "/(app)/groups/[groupId]/settle", params: { groupId: group.id } })}
+            />
+          )}
+          <PendingPaymentList state={pending} groupId={group.id} />
+        </>
+      )}
+      <GroupMembers members={members} userId={user?.id} />
+      {isEmpty ? null : (
         <GroupActivityList
-          activities={activities}
+          activities={buildGroupActivities(data.expenses, data.payments, user?.id ?? "", names)}
           filter={filter}
           onFilterChange={setFilter}
         />
-      </ScrollView>
-    </SafeAreaView>
+      )}
+    </Screen>
   );
 }
-
-function StateScreen({
-  children,
-}: {
-  children: ReactElement | ReactElement[];
-}): ReactElement {
-  return (
-    <SafeAreaView style={styles.state}>
-      <View style={styles.stateContent}>{children}</View>
-    </SafeAreaView>
-  );
-}
-
-const styles = StyleSheet.create({
-  safeArea: { flex: 1, backgroundColor: dashboardColors.background },
-  content: { padding: 16, gap: 16, paddingBottom: 28 },
-  state: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    padding: 24,
-    backgroundColor: dashboardColors.background,
-  },
-  stateContent: { alignItems: "center", gap: 10, maxWidth: 320 },
-  stateText: {
-    color: dashboardColors.secondary,
-    textAlign: "center",
-    lineHeight: 20,
-  },
-  errorTitle: { color: dashboardColors.text, fontSize: 20, fontWeight: "700" },
-  link: {
-    color: dashboardColors.primary,
-    fontWeight: "700",
-    paddingVertical: 6,
-  },
-  empty: {
-    padding: 16,
-    borderWidth: 1,
-    borderColor: dashboardColors.border,
-    borderRadius: 10,
-    backgroundColor: dashboardColors.surface,
-    gap: 6,
-  },
-  emptyTitle: { color: dashboardColors.text, fontSize: 16, fontWeight: "700" },
-  emptyText: { color: dashboardColors.secondary, lineHeight: 20 },
-});

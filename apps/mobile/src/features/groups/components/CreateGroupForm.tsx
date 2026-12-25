@@ -1,69 +1,69 @@
-import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { useState, type ReactElement } from "react";
-import { dashboardColors } from "@/features/dashboard/theme";
-import { useCreateGroup } from "@/features/groups/hooks/useCreateGroup";
-import { validateGroupInput } from "@/services/groups/group.validation";
-import type { GroupDetailsInput, GroupType } from "@/services/groups/group.types";
 import { GroupTypeSelector } from "@/features/groups/components/GroupTypeSelector";
+import { createGroup } from "@/services/groups/group.mutations";
+import type { GroupDetailsInput, GroupType } from "@/services/groups/group.types";
+import { validateGroupInput } from "@/services/groups/group.validation";
+import { useSubmit } from "@/shared/hooks/useSubmit";
+import { space } from "@/shared/theme";
+import { AppText } from "@/shared/ui/AppText";
+import { Button } from "@/shared/ui/Button";
+import { Notice } from "@/shared/ui/States";
+import { TextField } from "@/shared/ui/TextField";
 
 export function CreateGroupForm({ onSuccess, onCancel }: { onSuccess: (groupId: string) => void; onCancel: () => void }): ReactElement {
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [type, setType] = useState<GroupType>("friends");
   const [validationErrors, setValidationErrors] = useState<{ name?: string; description?: string }>({});
-  const { submit, isSubmitting, error } = useCreateGroup();
+  const { submit, isSubmitting, error } = useSubmit("Unable to create the group.");
 
   async function handleSubmit(): Promise<void> {
     const input: GroupDetailsInput = { name, description, type };
     const errors = validateGroupInput(input);
     setValidationErrors(errors);
     if (Object.keys(errors).length > 0) return;
-    const result = await submit(input);
+    const result = await submit((clientRequestId) => createGroup({ ...input, clientRequestId }));
     if (result) onSuccess(result.groupId);
   }
 
   return (
     <View style={styles.form}>
-      <View>
-        <Text style={styles.label}>Group name</Text>
-        <TextInput value={name} onChangeText={(value) => { setName(value); setValidationErrors((current) => ({ ...current, name: undefined })); }} placeholder="e.g. Goa Trip" placeholderTextColor={dashboardColors.muted} maxLength={60} style={[styles.input, validationErrors.name && styles.invalid]} />
-        <Text style={styles.counter}>{name.length}/60</Text>
-        {validationErrors.name ? <Text style={styles.fieldError}>{validationErrors.name}</Text> : null}
-      </View>
-      <View>
-        <Text style={styles.label}>Description <Text style={styles.optional}>(optional)</Text></Text>
-        <TextInput value={description} onChangeText={(value) => { setDescription(value); setValidationErrors((current) => ({ ...current, description: undefined })); }} placeholder="What is this group for?" placeholderTextColor={dashboardColors.muted} maxLength={200} multiline style={[styles.input, styles.description, validationErrors.description && styles.invalid]} />
-        <Text style={styles.counter}>{description.length}/200</Text>
-        {validationErrors.description ? <Text style={styles.fieldError}>{validationErrors.description}</Text> : null}
-      </View>
-      <View>
-        <Text style={styles.label}>Group type</Text>
+      <TextField
+        label="Group name"
+        value={name}
+        onChangeText={(value) => { setName(value); setValidationErrors((current) => ({ ...current, name: undefined })); }}
+        placeholder="Goa in January"
+        maxLength={60}
+        error={validationErrors.name}
+        hint={`${name.length} of 60 characters`}
+      />
+      <View style={styles.types}>
+        <AppText variant="label">What is it for?</AppText>
         <GroupTypeSelector value={type} onChange={setType} />
       </View>
-      {error ? <View style={styles.error}><Text style={styles.errorText}>{error}</Text></View> : null}
+      <TextField
+        label="Description"
+        optional
+        value={description}
+        onChangeText={(value) => { setDescription(value); setValidationErrors((current) => ({ ...current, description: undefined })); }}
+        maxLength={200}
+        multiline
+        error={validationErrors.description}
+        hint={`${description.length} of 200 characters`}
+      />
+      {error ? <Notice tone="problem">{error}</Notice> : null}
       <View style={styles.actions}>
-        <Pressable accessibilityRole="button" onPress={onCancel} disabled={isSubmitting} style={styles.cancel}><Text style={styles.cancelText}>Cancel</Text></Pressable>
-        <Pressable accessibilityRole="button" onPress={() => void handleSubmit()} disabled={isSubmitting} style={[styles.submit, isSubmitting && styles.disabled]}><Text style={styles.submitText}>{isSubmitting ? "Creating..." : "Create Group"}</Text></Pressable>
+        <Button variant="secondary" label="Cancel" onPress={onCancel} disabled={isSubmitting} style={styles.action} />
+        <Button label={isSubmitting ? "Creating..." : "Create group"} busy={isSubmitting} onPress={() => void handleSubmit()} style={styles.action} />
       </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  form: { gap: 20 },
-  label: { color: dashboardColors.text, fontSize: 14, fontWeight: "700", marginBottom: 8 },
-  optional: { color: dashboardColors.muted, fontWeight: "400" },
-  input: { minHeight: 48, paddingHorizontal: 13, borderWidth: 1, borderColor: dashboardColors.border, borderRadius: 8, color: dashboardColors.text, backgroundColor: dashboardColors.surface, fontSize: 15 },
-  description: { minHeight: 88, paddingTop: 12, textAlignVertical: "top" },
-  invalid: { borderColor: dashboardColors.negative },
-  counter: { color: dashboardColors.muted, fontSize: 11, textAlign: "right", marginTop: 4 },
-  fieldError: { color: dashboardColors.negative, fontSize: 12, marginTop: 4 },
-  error: { padding: 12, borderWidth: 1, borderColor: "#FECACA", borderRadius: 8, backgroundColor: "#FEF2F2" },
-  errorText: { color: dashboardColors.negative, lineHeight: 19 },
-  actions: { flexDirection: "row", gap: 10, marginTop: 4 },
-  cancel: { flex: 1, minHeight: 48, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: dashboardColors.border, borderRadius: 8, backgroundColor: dashboardColors.surface },
-  cancelText: { color: dashboardColors.secondary, fontWeight: "700" },
-  submit: { flex: 1, minHeight: 48, alignItems: "center", justifyContent: "center", borderRadius: 8, backgroundColor: dashboardColors.primary },
-  disabled: { opacity: 0.6 },
-  submitText: { color: dashboardColors.surface, fontWeight: "700" },
+  form: { gap: space.xl },
+  types: { gap: 10 },
+  actions: { flexDirection: "row", gap: 10 },
+  action: { flex: 1 },
 });
