@@ -7,6 +7,7 @@ export * from "./splits/equal";
 export * from "./splits/exact";
 export * from "./splits/percentage";
 export * from "./splits/shares";
+export * from "./splits/calculate";
 export * from "./balances/calculate";
 export * from "./settlements/simplify";
 export * from "./settlements/apply";

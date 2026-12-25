@@ -10,7 +10,8 @@ import {
 } from "../expenses/validation";
 
 const PERCENTAGE_SCALE = 100;
-function toBasisPoints(value: number | string, userId: string): number {
+/** Converts a percentage such as "33.33" to hundredths of a percent, without rounding. */
+export function percentageToBasisPoints(value: number | string, userId: string): number {
   if (typeof value === "number" && (!Number.isFinite(value) || value < 0))
     throw new InvalidSplitAllocationError(
       `percentage for ${userId} must be non-negative`,
@@ -35,6 +36,15 @@ function toBasisPoints(value: number | string, userId: string): number {
   return Number(basisPoints);
 }
 
+/** The reverse of percentageToBasisPoints: 3333 becomes "33.33" and 5000 becomes "50". */
+export function basisPointsToPercentage(basisPoints: number): string {
+  if (!Number.isSafeInteger(basisPoints) || basisPoints < 0 || basisPoints > 10000)
+    throw new InvalidSplitAllocationError("basis points must be an integer from 0 to 10000");
+  const fraction = basisPoints % 100;
+  const whole = String((basisPoints - fraction) / 100);
+  return fraction === 0 ? whole : `${whole}.${String(fraction).padStart(2, "0")}`;
+}
+
 /** Percentages use basis points: 0.01% precision, and must total exactly 100.00%. */
 export function splitByPercentage(
   totalAmount: Paise,
@@ -51,7 +61,7 @@ export function splitByPercentage(
   );
   const entries = allocations.map(({ userId, percentage }) => ({
     userId,
-    basisPoints: toBasisPoints(percentage, userId),
+    basisPoints: percentageToBasisPoints(percentage, userId),
   }));
   if (
     entries.reduce((sum, entry) => sum + BigInt(entry.basisPoints), 0n) !==

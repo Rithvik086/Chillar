@@ -1,5 +1,7 @@
 # Backend gap analysis
 
+> **Superseded.** This is the state before Phase B. Most gaps below are now closed, and service names have changed. Use [BACKEND_COMPLETION_REPORT.md](BACKEND_COMPLETION_REPORT.md) for open items and [FRONTEND_API_CONTRACTS.md](FRONTEND_API_CONTRACTS.md) for services.
+
 Status after the Phase A audit, 25 December 2026. Findings such as DB-07 refer to `AUDIT_REPORT.md`.
 
 "Verified" means tested on a local PostgreSQL 17. The Phase A migration is deployed, and the live schema matches the repo.

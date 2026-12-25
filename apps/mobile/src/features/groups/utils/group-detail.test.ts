@@ -19,6 +19,7 @@ function expense(status: "active" | "voided" = "active") {
     updatedAt: "2026-01-02T00:00:00Z",
     voidedAt: status === "voided" ? "2026-01-03T00:00:00Z" : null,
     voidedBy: status === "voided" ? userId : null,
+    split: { type: "equal" as const, participants: [{ userId }, { userId: otherUserId }] },
     core: {
       id: "33333333-3333-4333-8333-333333333333",
       groupId: "44444444-4444-4444-8444-444444444444",

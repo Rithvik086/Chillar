@@ -1,11 +1,7 @@
+import { formatPaise } from "@chillar/core";
+
 export function formatRupees(paise: number, withSign = false): string {
-  const sign = paise < 0 ? "-" : withSign && paise > 0 ? "+" : "";
-  const fractionDigits = paise % 100 === 0 ? 0 : 2;
-  const amount = new Intl.NumberFormat("en-IN", {
-    minimumFractionDigits: fractionDigits,
-    maximumFractionDigits: fractionDigits,
-  }).format(Math.abs(paise) / 100);
-  return `${sign}₹${amount}`;
+  return formatPaise(paise, { signed: withSign });
 }
 
 export function formatDate(value: string): string {

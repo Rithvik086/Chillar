@@ -8,7 +8,6 @@ import EmbeddedPostgres from "embedded-postgres";
 import pg from "pg";
 
 const supabaseDir = path.resolve(__dirname, "..");
-const HARDENING_MIGRATION = "20261225120000_phase_a_hardening.sql";
 
 // Counts and paise fit in a JS number in these tests; fail loudly if they ever do not.
 pg.types.setTypeParser(20, (value) => {
@@ -30,8 +29,7 @@ export interface TestDatabase {
 }
 
 /**
- * Starts a throwaway PostgreSQL 17 server loaded with schema.sql plus every migration.
- * AUDIT_BASELINE=1 leaves out the Phase A migration, which shows the defects it repairs.
+ * Starts a throwaway PostgreSQL 17 server built from every migration, in order.
  */
 export async function startTestDatabase(): Promise<TestDatabase> {
   hydrateBinaryLinks();
@@ -53,11 +51,15 @@ export async function startTestDatabase(): Promise<TestDatabase> {
 
   const connection = { host: "127.0.0.1", port, user: "postgres", password: "postgres", database: "postgres" };
   const pool = new pg.Pool({ ...connection, max: 10 });
+  // pool.end() resolves before its connections have closed, so track them and wait before stopping the server.
+  const closed: Promise<unknown>[] = [];
+  pool.on("connect", (client) => closed.push(new Promise((resolve) => client.once("end", resolve))));
   const admin = new pg.Client(connection);
 
   const stop = async (): Promise<void> => {
     await admin.end().catch(() => {});
     await pool.end().catch(() => {});
+    await Promise.all(closed);
     await server.stop();
     rmSync(databaseDir, { recursive: true, force: true });
   };
@@ -98,18 +100,10 @@ export async function startTestDatabase(): Promise<TestDatabase> {
   try {
     await admin.connect();
     await admin.query(readFileSync(path.join(__dirname, "bootstrap.sql"), "utf8"));
-    await admin.query(readFileSync(path.join(supabaseDir, "schema.sql"), "utf8"));
-    // schema.sql only dumps the public schema, so this trigger is not recorded anywhere in the repo.
-    await admin.query(
-      "CREATE TRIGGER on_auth_user_created_chillar AFTER INSERT ON auth.users FOR EACH ROW EXECUTE FUNCTION public.handle_new_auth_user()",
-    );
     const migrationsDir = path.join(supabaseDir, "migrations");
     for (const file of readdirSync(migrationsDir).filter((name) => name.endsWith(".sql")).sort()) {
-      if (process.env.AUDIT_BASELINE === "1" && file === HARDENING_MIGRATION) continue;
       await admin.query(readFileSync(path.join(migrationsDir, file), "utf8"));
     }
-    // The dump sets session options such as row_security; start tests from a clean session.
-    await admin.query("RESET ALL");
   } catch (error) {
     await stop();
     throw error;
@@ -135,7 +129,7 @@ function hydrateBinaryLinks(): void {
   if (existsSync(script)) execFileSync(process.execPath, [script], { cwd: root, stdio: "ignore" });
 }
 
-function freePort(): Promise<number> {
+export function freePort(): Promise<number> {
   return new Promise((resolve, reject) => {
     const probe = createServer();
     probe.once("error", reject);

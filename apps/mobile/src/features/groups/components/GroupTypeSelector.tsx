@@ -1,16 +1,23 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import type { ReactElement } from "react";
 import { dashboardColors } from "@/features/dashboard/theme";
-import type { GroupType } from "@/features/groups/types/group.types";
+import { GROUP_TYPES, type GroupType } from "@/services/groups/group.types";
 
-const groupTypes: GroupType[] = ["Trip", "Home", "Couple", "Friends", "Family", "Other"];
+const labels: Record<GroupType, string> = {
+  trip: "Trip",
+  home: "Home",
+  couple: "Couple",
+  friends: "Friends",
+  family: "Family",
+  other: "Other",
+};
 
 export function GroupTypeSelector({ value, onChange }: { value: GroupType; onChange: (value: GroupType) => void }): ReactElement {
   return (
     <View style={styles.container}>
-      {groupTypes.map((type) => (
+      {GROUP_TYPES.map((type) => (
         <Pressable key={type} accessibilityRole="button" accessibilityState={{ selected: value === type }} onPress={() => onChange(type)} style={[styles.option, value === type && styles.selected]}>
-          <Text style={[styles.text, value === type && styles.selectedText]}>{type}</Text>
+          <Text style={[styles.text, value === type && styles.selectedText]}>{labels[type]}</Text>
         </Pressable>
       ))}
     </View>

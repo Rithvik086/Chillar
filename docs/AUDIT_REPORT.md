@@ -2,6 +2,8 @@
 
 Audit date: 25 December 2026. Starting commit: `9889b01`. Changes are on the branch `phase-a-audit`.
 
+This report describes Phase A. Phase B has since closed DB-07, SEC-01 and APP-15, and moved `supabase/schema.sql` to `supabase/migrations/20261101000000_baseline.sql`. For the current state, see [BACKEND_COMPLETION_REPORT.md](BACKEND_COMPLETION_REPORT.md).
+
 ## Executive summary
 
 The architecture is sound and the split calculations conserve money. The audit found nine P0 defects, all in how balances are derived, how records are read, or who may change them. The most serious made ordinary data unreadable: a group could no longer show any balance after two equal repayments, a zero share, or roughly 200 expenses split five ways.

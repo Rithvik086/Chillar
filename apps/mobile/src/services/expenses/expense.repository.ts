@@ -1,5 +1,14 @@
+import { serviceCall } from "@/services/errors";
+import {
+  compareNewestFirst,
+  fetchAllById,
+  fetchNewestPage,
+  PAGE_SIZE,
+  type Page,
+  type PageOptions,
+} from "@/services/pagination";
+import { assertValidUuid } from "@/services/validation";
 import { supabase } from "@/utils/supabase";
-import { compareNewestFirst, fetchAllById, PAGE_SIZE } from "@/services/pagination";
 import type {
   ExpensePayerRow,
   ExpenseReadModel,
@@ -7,7 +16,6 @@ import type {
   ExpenseRow,
   ExpenseSplitRow,
 } from "./expense.types";
-import { assertValidUuid } from "./expense.validation";
 import { mapExpense } from "./expense.mapper";
 
 // Embedding reads an expense and its allocations from one snapshot, so a concurrent edit cannot
@@ -19,42 +27,51 @@ type ExpenseWithAllocations = ExpenseRow & {
   expense_splits: ExpenseSplitRow[];
 };
 
-export async function fetchGroupExpenses(
-  groupId: string,
-  options: ExpenseReadOptions = {},
-): Promise<ExpenseReadModel[]> {
-  return fetchExpensesForGroups([groupId], options);
+/** Every expense of a group, newest first. For long lists, prefer fetchExpensePage. */
+export function fetchGroupExpenses(groupId: string, options: ExpenseReadOptions = {}): Promise<ExpenseReadModel[]> {
+  return serviceCall("expense", async () => {
+    assertValidUuid(groupId, "group ID");
+    const rows = await fetchAllById<ExpenseWithAllocations>((afterId) => {
+      let query = supabase.from("expenses").select(EXPENSE_WITH_ALLOCATIONS).eq("group_id", groupId);
+      if (!options.includeVoided) query = query.is("voided_at", null);
+      if (afterId !== null) query = query.gt("id", afterId);
+      return query.order("id").limit(PAGE_SIZE);
+    });
+    return rows.map(mapExpenseWithAllocations).sort(compareNewestFirst);
+  });
 }
 
-export async function fetchExpensesForGroups(
-  groupIds: readonly string[],
-  options: ExpenseReadOptions = {},
-): Promise<ExpenseReadModel[]> {
-  groupIds.forEach((groupId) => assertValidUuid(groupId, "group ID"));
-  if (groupIds.length === 0) return [];
-
-  const rows = await fetchAllById<ExpenseWithAllocations>((afterId) => {
-    let query = supabase
-      .from("expenses")
-      .select(EXPENSE_WITH_ALLOCATIONS)
-      .in("group_id", [...groupIds]);
-    if (!options.includeVoided) query = query.is("voided_at", null);
-    if (afterId !== null) query = query.gt("id", afterId);
-    return query.order("id").limit(PAGE_SIZE);
+/** One page of expenses from one or more groups, newest first. */
+export function fetchExpensePage(
+  groupIds: string | readonly string[],
+  options: ExpenseReadOptions & PageOptions = {},
+): Promise<Page<ExpenseReadModel>> {
+  return serviceCall("expense", async () => {
+    const ids = typeof groupIds === "string" ? [groupIds] : [...groupIds];
+    ids.forEach((groupId) => assertValidUuid(groupId, "group ID"));
+    if (ids.length === 0) return { items: [], nextCursor: null };
+    const page = await fetchNewestPage<ExpenseWithAllocations>(options, (olderThan, limit) => {
+      let query = supabase.from("expenses").select(EXPENSE_WITH_ALLOCATIONS).in("group_id", ids);
+      if (!options.includeVoided) query = query.is("voided_at", null);
+      if (olderThan !== null) query = query.or(olderThan);
+      return query.order("created_at", { ascending: false }).order("id", { ascending: false }).limit(limit);
+    });
+    return { items: page.items.map(mapExpenseWithAllocations), nextCursor: page.nextCursor };
   });
-  return rows.map(mapExpenseWithAllocations).sort(compareNewestFirst);
 }
 
 /** Returns null when the expense does not exist or the user cannot see it. Includes voided expenses. */
-export async function fetchExpense(expenseId: string): Promise<ExpenseReadModel | null> {
-  assertValidUuid(expenseId, "expense ID");
-  const { data, error } = await supabase
-    .from("expenses")
-    .select(EXPENSE_WITH_ALLOCATIONS)
-    .eq("id", expenseId)
-    .maybeSingle();
-  if (error) throw error;
-  return data ? mapExpenseWithAllocations(data) : null;
+export function fetchExpense(expenseId: string): Promise<ExpenseReadModel | null> {
+  return serviceCall("expense", async () => {
+    assertValidUuid(expenseId, "expense ID");
+    const { data, error } = await supabase
+      .from("expenses")
+      .select(EXPENSE_WITH_ALLOCATIONS)
+      .eq("id", expenseId)
+      .maybeSingle();
+    if (error) throw error;
+    return data ? mapExpenseWithAllocations(data) : null;
+  });
 }
 
 function mapExpenseWithAllocations(row: ExpenseWithAllocations): ExpenseReadModel {
