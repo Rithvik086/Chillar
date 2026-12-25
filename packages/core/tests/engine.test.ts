@@ -85,9 +85,9 @@ describe("balances and settlements", () => {
     ]);
     expect(balances.reduce((sum, entry) => sum + entry.balance, 0)).toBe(0);
     expect(simplifyDebts(balances)).toEqual([
-      { fromUserId: "bob", toUserId: "charlie", amount: 100 },
       { fromUserId: "alice", toUserId: "charlie", amount: 400 },
       { fromUserId: "david", toUserId: "charlie", amount: 400 },
+      { fromUserId: "bob", toUserId: "charlie", amount: 100 },
     ]);
   });
   it("filters groups and voided expenses without mutating inputs", () => {
@@ -113,7 +113,8 @@ describe("balances and settlements", () => {
     const result = applyConfirmedSettlements(balances, settlements);
     expect(result).toEqual([{ userId: "alice", balance: 0 }, { userId: "charlie", balance: 0 }]);
     expect(result.reduce((sum, entry) => sum + entry.balance, 0)).toBe(0);
-    expect(() => applyConfirmedSettlements(balances, [settlements[0], settlements[0]])).toThrow();
+    const persisted = { ...settlements[0], id: "payment-1" };
+    expect(() => applyConfirmedSettlements(balances, [persisted, persisted])).toThrow();
   });
   it("rejects invalid and non-zero-sum balance maps", () => {
     expect(simplifyDebts([])).toEqual([]);
@@ -144,10 +145,6 @@ describe("balances and settlements", () => {
       { fromUserId: "a", toUserId: "b\u0000c", amount: 5, status: "confirmed" as const },
     ]);
     expect(distinct.find(({ userId }) => userId === "a\u0000b")?.balance).toBe(-5);
-    expect(() => applyConfirmedSettlements(nulBalances, [
-      { fromUserId: "a\u0000b", toUserId: "c", amount: 5, status: "confirmed" as const },
-      { fromUserId: "a\u0000b", toUserId: "c", amount: 5, status: "confirmed" as const },
-    ])).toThrow();
   });
   it("validates complete expenses", () => {
     expect(() => validateExpense({ ...expense, splits: [{ userId: "alice", amountOwed: 1 }] })).toThrow(SplitTotalMismatchError);

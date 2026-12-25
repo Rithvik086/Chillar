@@ -7,14 +7,26 @@ export interface SettlementSuggestion {
   toUserId: string;
   amount: Paise;
 }
+/** Largest first, then by user ID, so the result does not depend on the order of the input. */
+function byAmountThenUserId(
+  a: { userId: string; amount: Paise },
+  b: { userId: string; amount: Paise },
+): number {
+  if (a.amount !== b.amount) return b.amount - a.amount;
+  return a.userId < b.userId ? -1 : a.userId > b.userId ? 1 : 0;
+}
+
+/** Suggests who should pay whom. These are suggestions, not recorded payments. */
 export function simplifyDebts(balances: Balances): SettlementSuggestion[] {
   validateBalances(balances);
   const debtors = balances
     .filter(({ balance }) => balance < 0)
-    .map(({ userId, balance }) => ({ userId, amount: -balance }));
+    .map(({ userId, balance }) => ({ userId, amount: -balance }))
+    .sort(byAmountThenUserId);
   const creditors = balances
     .filter(({ balance }) => balance > 0)
-    .map(({ userId, balance }) => ({ userId, amount: balance }));
+    .map(({ userId, balance }) => ({ userId, amount: balance }))
+    .sort(byAmountThenUserId);
   const debtTotal = debtors.reduce(
     (sum, item) => addBalance(sum, item.amount, "debtor total"),
     0,
