@@ -33,7 +33,16 @@ export default function OAuthCallbackScreen(): ReactElement {
   return (
     <SafeAreaView style={styles.container}>
       {errorMessage ? (
-        <Text style={styles.error}>{errorMessage}</Text>
+        <>
+          <Text style={styles.error}>{errorMessage}</Text>
+          <Text
+            accessibilityRole="button"
+            onPress={() => router.replace("/(auth)/sign-in")}
+            style={styles.back}
+          >
+            Back to sign in
+          </Text>
+        </>
       ) : (
         <ActivityIndicator size="large" color="#2563eb" />
       )}
@@ -63,4 +72,5 @@ const styles = StyleSheet.create({
     padding: 24,
   },
   error: { color: "#b91c1c", textAlign: "center" },
+  back: { color: "#2563eb", fontWeight: "600", marginTop: 16, padding: 8 },
 });
