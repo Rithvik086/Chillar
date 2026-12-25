@@ -15,6 +15,7 @@
     "backend": "npm run dev --workspace=@chillar/backend",
     "test": "vitest run",
     "test:db": "vitest run supabase/tests",
+    "types:db": "tsx supabase/tests/generate-types.ts",
     "typecheck": "npm run typecheck --workspaces"
   },
   "type": "commonjs",
