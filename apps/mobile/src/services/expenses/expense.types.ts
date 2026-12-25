@@ -41,6 +41,11 @@ export interface ExpenseMutationInput {
 
 export interface CreateExpenseInput extends ExpenseMutationInput {
   groupId: string;
+  /**
+   * UUID identifying this attempt. Create it once when the user opens the form, and send the same
+   * value on every retry: the database then creates the expense at most once.
+   */
+  clientRequestId: string;
 }
 
 export interface UpdateExpenseInput extends ExpenseMutationInput {

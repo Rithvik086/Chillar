@@ -1,8 +1,10 @@
 import { InvalidSettlementError } from "../errors";
-import { Paise, addBalance, assertSafePaise } from "../money/money";
+import { Paise, addBalance, assertSafePaise, subtractPaise } from "../money/money";
 import { Balances, validateBalances } from "../balances/calculate";
 
 export interface ProposedSettlement {
+  /** Persisted payment ID. Two payments with the same people and amount are still two payments. */
+  id?: string;
   fromUserId: string;
   toUserId: string;
   amount: Paise;
@@ -16,6 +18,12 @@ export function recordProposedSettlement(
   validateSettlement(fromUserId, toUserId, amount);
   return { fromUserId, toUserId, amount, status: "proposed" };
 }
+
+/**
+ * Applies payments that have already happened. A payment may exceed the current debt, because it
+ * was an overpayment or because an expense was edited or voided afterwards. That is not an error:
+ * the excess becomes a balance in the other direction, and the group still sums to zero.
+ */
 export function applyConfirmedSettlements(
   balances: Balances,
   settlements: readonly ProposedSettlement[],
@@ -24,55 +32,35 @@ export function applyConfirmedSettlements(
   const result = new Map(
     balances.map(({ userId, balance }) => [userId, balance]),
   );
-  const seenSettlements = new Map<string, Map<string, Set<Paise>>>();
+  const appliedIds = new Set<string>();
   for (const settlement of settlements) {
     if (settlement === null || typeof settlement !== "object")
       throw new InvalidSettlementError("settlement must be an object");
-    validateSettlement(
-      settlement.fromUserId,
-      settlement.toUserId,
-      settlement.amount,
-    );
-    if (settlement.status !== "confirmed")
+    const { id, fromUserId, toUserId, amount, status } = settlement;
+    validateSettlement(fromUserId, toUserId, amount);
+    if (status !== "confirmed")
       throw new InvalidSettlementError(
         "only confirmed settlements can be applied",
       );
-    const recipients =
-      seenSettlements.get(settlement.fromUserId) ??
-      new Map<string, Set<Paise>>();
-    const amounts = recipients.get(settlement.toUserId) ?? new Set<Paise>();
-    if (amounts.has(settlement.amount))
-      throw new InvalidSettlementError(
-        "the same settlement cannot be applied twice",
-      );
-    amounts.add(settlement.amount);
-    recipients.set(settlement.toUserId, amounts);
-    seenSettlements.set(settlement.fromUserId, recipients);
-    const fromBalance = result.get(settlement.fromUserId);
-    const toBalance = result.get(settlement.toUserId);
-    const owed =
-      fromBalance !== undefined && fromBalance < 0 ? -fromBalance : 0;
-    if (settlement.amount > owed)
-      throw new InvalidSettlementError(
-        `${settlement.fromUserId} cannot pay more than the outstanding amount owed`,
-      );
-    const receivable = toBalance !== undefined && toBalance > 0 ? toBalance : 0;
-    if (settlement.amount > receivable)
-      throw new InvalidSettlementError(
-        `${settlement.toUserId} cannot receive more than the outstanding amount`,
-      );
+    if (id !== undefined) {
+      if (appliedIds.has(id))
+        throw new InvalidSettlementError(
+          `settlement "${id}" cannot be applied twice`,
+        );
+      appliedIds.add(id);
+    }
     result.set(
-      settlement.fromUserId,
-      addBalance(fromBalance ?? 0, settlement.amount, "settlement balance"),
+      fromUserId,
+      addBalance(result.get(fromUserId) ?? 0, amount, "settlement balance"),
     );
     result.set(
-      settlement.toUserId,
-      addBalance(toBalance ?? 0, -settlement.amount, "settlement balance"),
+      toUserId,
+      subtractPaise(result.get(toUserId) ?? 0, amount, "settlement balance"),
     );
   }
-  const finalBalances = balances.map(({ userId }) => ({
+  const finalBalances = [...result].map(([userId, balance]) => ({
     userId,
-    balance: result.get(userId) ?? 0,
+    balance,
   }));
   validateBalances(finalBalances);
   return finalBalances;

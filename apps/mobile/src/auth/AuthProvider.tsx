@@ -1,9 +1,10 @@
 import * as AuthSession from "expo-auth-session";
 import * as WebBrowser from "expo-web-browser";
+import { AppState } from "react-native";
 import type { Session, User } from "@supabase/supabase-js";
 import { createContext, useContext, useEffect, useMemo, useState, type PropsWithChildren, type ReactElement } from "react";
 import { supabase } from "@/utils/supabase";
-import { exchangeOAuthCallback } from "./oauth";
+import { clearOAuthExchanges, exchangeOAuthCallback } from "./oauth";
 
 WebBrowser.maybeCompleteAuthSession();
 
@@ -60,6 +61,16 @@ export function AuthProvider({ children }: PropsWithChildren): ReactElement {
     };
   }, []);
 
+  // Timers do not run reliably in the background, so refresh the token only while the app is open
+  // and check it again as soon as the app returns.
+  useEffect(() => {
+    const subscription = AppState.addEventListener("change", (state) => {
+      if (state === "active") void supabase.auth.startAutoRefresh();
+      else void supabase.auth.stopAutoRefresh();
+    });
+    return () => subscription.remove();
+  }, []);
+
   const value = useMemo<AuthContextValue>(() => ({
     session,
     user: session?.user ?? null,
@@ -90,8 +101,11 @@ export function AuthProvider({ children }: PropsWithChildren): ReactElement {
     },
     signOut: async () => {
       setErrorMessage(null);
-      const { error } = await supabase.auth.signOut();
-      if (error) setErrorMessage(`Unable to log out: ${error.message}`);
+      clearOAuthExchanges();
+      // "local" always clears this device, even offline. The default scope keeps the user signed in
+      // when the request fails, and signs out their other devices when it succeeds.
+      const { error } = await supabase.auth.signOut({ scope: "local" });
+      if (error) console.warn("The server session could not be revoked:", error.message);
     },
   }), [errorMessage, isLoading, isSigningIn, session]);
 

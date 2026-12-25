@@ -23,5 +23,12 @@ export async function exchangeOAuthCallback(url: string): Promise<Session> {
     return data.session;
   });
   callbackExchanges.set(code, exchange);
+  // Do not remember failures: the user must be able to retry after a network error.
+  exchange.catch(() => callbackExchanges.delete(code));
   return exchange;
+}
+
+/** Forgets completed exchanges, which hold session tokens in memory. */
+export function clearOAuthExchanges(): void {
+  callbackExchanges.clear();
 }

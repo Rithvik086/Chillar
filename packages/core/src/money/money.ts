@@ -2,6 +2,12 @@ import { InvalidMonetaryAmountError, UnsafeIntegerOverflowError } from "../error
 
 export type Paise = number;
 
+/**
+ * Largest amount accepted for one expense or payment: INR 100 crore. Keeps group totals far
+ * inside the safe integer range. The database enforces the same ceiling.
+ */
+export const MAX_TRANSACTION_PAISE: Paise = 100_000_000_000;
+
 export function assertSafePaise(value: number, name = "amount", allowZero = true): asserts value is Paise {
   if (!Number.isSafeInteger(value) || Object.is(value, -0) || value < 0 || (!allowZero && value === 0)) {
     throw new InvalidMonetaryAmountError(
@@ -30,6 +36,17 @@ export function addBalance(left: number, right: number, name = "balance"): numbe
   assertSafeBalance(left, "left " + name);
   assertSafeBalance(right, "right " + name);
   const result = left + right;
+  if (!Number.isSafeInteger(result)) {
+    throw new UnsafeIntegerOverflowError(`${name} total exceeds the safe integer range`);
+  }
+  return result;
+}
+
+/** Subtracts a non-negative amount. Unlike adding a negated zero, this never produces -0. */
+export function subtractPaise(balance: number, amount: Paise, name = "balance"): number {
+  assertSafeBalance(balance, "left " + name);
+  assertSafePaise(amount, "right " + name);
+  const result = balance - amount;
   if (!Number.isSafeInteger(result)) {
     throw new UnsafeIntegerOverflowError(`${name} total exceeds the safe integer range`);
   }

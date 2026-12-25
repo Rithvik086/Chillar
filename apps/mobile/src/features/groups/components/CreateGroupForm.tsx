@@ -19,7 +19,7 @@ export function CreateGroupForm({ onSuccess, onCancel }: { onSuccess: (groupId: 
     setValidationErrors(errors);
     if (Object.keys(errors).length > 0) return;
     const result = await submit(input);
-    if (result) onSuccess(result.group.id);
+    if (result) onSuccess(result.groupId);
   }
 
   return (

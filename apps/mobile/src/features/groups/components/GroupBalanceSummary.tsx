@@ -16,7 +16,11 @@ export function GroupBalanceSummary({
       <Text style={styles.label}>Total group expenses</Text>
       <Text style={styles.total}>{formatRupees(totalExpensesPaise)}</Text>
       <View style={styles.divider} />
-      <Text style={styles.label}>{owed ? "You're owed" : "You owe"}</Text>
+      <Text style={styles.label}>{balancePaise === 0
+          ? "You're settled up"
+          : owed
+            ? "You're owed"
+            : "You owe"}</Text>
       <Text
         style={[
           styles.balance,

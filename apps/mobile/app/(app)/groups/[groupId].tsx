@@ -27,7 +27,7 @@ export default function GroupDetailScreen(): ReactElement {
   const groupId = Array.isArray(params.groupId)
     ? params.groupId[0]
     : params.groupId;
-  const { data, error, isLoading, refresh } = useGroupDetail(groupId, user?.id);
+  const { data, error, isLoading, isRefreshing, refresh } = useGroupDetail(groupId, user?.id);
   const [filter, setFilter] = useState<"all" | "expense" | "settlement">("all");
   useEffect(() => {
     if (params.created === "true" || (Array.isArray(params.created) && params.created[0] === "true")) {
@@ -83,7 +83,7 @@ export default function GroupDetailScreen(): ReactElement {
         contentContainerStyle={styles.content}
         refreshControl={
           <RefreshControl
-            refreshing={false}
+            refreshing={isRefreshing}
             onRefresh={refresh}
             tintColor={dashboardColors.primary}
           />

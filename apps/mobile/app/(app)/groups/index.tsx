@@ -33,7 +33,7 @@ export default function GroupsScreen(): ReactElement {
         {error ? <Pressable onPress={refresh}><Text style={styles.error}>{error} Retry</Text></Pressable> : null}
         {data ? <GroupList groups={visibleGroups} onGroupPress={(groupId) => router.push({ pathname: "/(app)/groups/[groupId]", params: { groupId } })} onCreate={() => router.push("/(app)/groups/create")} /> : null}
       </ScrollView>
-      <BottomNav />
+      <BottomNav active="groups" />
     </SafeAreaView>
   );
 }

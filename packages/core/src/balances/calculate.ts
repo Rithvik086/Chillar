@@ -1,6 +1,6 @@
 import { Expense } from "../expenses/types";
 import { validateExpense } from "../expenses/validation";
-import { Paise, addBalance, assertSafeBalance } from "../money/money";
+import { Paise, addBalance, assertSafeBalance, subtractPaise } from "../money/money";
 import { InvalidSettlementError } from "../errors";
 
 export interface UserBalance {
@@ -52,7 +52,7 @@ export function calculateBalances(
       );
     for (const split of expense.splits) {
       const current = balances.get(split.userId) ?? 0;
-      balances.set(split.userId, addBalance(current, -split.amountOwed));
+      balances.set(split.userId, subtractPaise(current, split.amountOwed));
     }
   }
   const result = [...balances].map(([userId, balance]) => ({

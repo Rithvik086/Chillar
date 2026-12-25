@@ -8,22 +8,10 @@ export async function createGroup(input: CreateGroupInput): Promise<CreateGroupR
 
   const { data: groupId, error } = await supabase.rpc("create_group", {
     p_name: input.name.trim(),
-    p_description: input.description?.trim() || null,
+    p_description: input.description?.trim() || undefined,
   });
   if (error) throw mapGroupCreationError(error);
-  if (typeof groupId !== "string") throw new Error("Group creation did not return a group ID.");
-
-  const { data, error: groupError } = await supabase
-    .from("groups")
-    .select("*")
-    .eq("id", groupId)
-    .single();
-  if (groupError) throw mapGroupCreationError(groupError);
-
-  return {
-    group: data,
-    groupType: input.type,
-  };
+  return { groupId, groupType: input.type };
 }
 
 interface SupabaseGroupError {

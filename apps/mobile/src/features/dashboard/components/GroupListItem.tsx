@@ -36,7 +36,11 @@ export function GroupListItem({
       </View>
       <View style={styles.right}>
         <Text style={styles.meta}>
-          {item.balance >= 0 ? "You're owed" : "You owe"}
+          {item.balance === 0
+            ? "Settled up"
+            : item.balance > 0
+              ? "You're owed"
+              : "You owe"}
         </Text>
         <Text
           style={[

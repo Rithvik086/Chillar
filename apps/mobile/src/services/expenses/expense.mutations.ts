@@ -1,5 +1,6 @@
+import { MAX_TRANSACTION_PAISE } from "@chillar/core";
 import { supabase } from "@/utils/supabase";
-import { fetchGroupExpenses } from "./expense.repository";
+import { fetchExpense } from "./expense.repository";
 import {
   assertValidSplitType,
   assertValidUuid,
@@ -19,7 +20,9 @@ const NOTES_MAX_LENGTH = 2000;
 
 export async function createExpense(input: CreateExpenseInput): Promise<ExpenseReadModel> {
   try {
-    validateMutationInput(input, "group ID");
+    assertValidUuid(input.groupId, "group ID");
+    assertValidUuid(input.clientRequestId, "client request ID");
+    validateMutationInput(input);
     const { data: expenseId, error } = await supabase.rpc("create_expense_multi", {
       p_group_id: input.groupId,
       p_description: input.description.trim(),
@@ -33,10 +36,11 @@ export async function createExpense(input: CreateExpenseInput): Promise<ExpenseR
         user_id: userId,
         share_amount_paise: amount,
       })),
-      p_notes: input.notes ?? null,
+      p_notes: input.notes ?? undefined,
+      p_client_request_id: input.clientRequestId,
     });
     if (error) throw error;
-    return await refetchMutationResult(input.groupId, expenseId);
+    return await readBack(expenseId);
   } catch (error) {
     throw mapExpenseError(error);
   }
@@ -44,7 +48,8 @@ export async function createExpense(input: CreateExpenseInput): Promise<ExpenseR
 
 export async function updateExpense(input: UpdateExpenseInput): Promise<ExpenseReadModel> {
   try {
-    validateMutationInput(input, "expense ID");
+    assertValidUuid(input.expenseId, "expense ID");
+    validateMutationInput(input);
     const { error } = await supabase.rpc("update_expense_multi", {
       p_expense_id: input.expenseId,
       p_description: input.description.trim(),
@@ -58,21 +63,18 @@ export async function updateExpense(input: UpdateExpenseInput): Promise<ExpenseR
         user_id: userId,
         share_amount_paise: amount,
       })),
-      p_notes: input.notes ?? null,
+      p_notes: input.notes ?? undefined,
     });
     if (error) throw error;
-    const expenses = await fetchGroupExpensesForMutation(input.expenseId);
-    const updated = expenses.find((expense) => expense.id === input.expenseId);
-    if (!updated) throw new Error("Expense not found after update");
-    return updated;
+    return await readBack(input.expenseId);
   } catch (error) {
     throw mapExpenseError(error);
   }
 }
 
 export async function voidExpense(expenseId: string): Promise<VoidExpenseResult> {
-  assertValidUuid(expenseId, "expense ID");
   try {
+    assertValidUuid(expenseId, "expense ID");
     const { error } = await supabase.rpc("void_expense", {
       p_expense_id: expenseId,
     });
@@ -83,42 +85,21 @@ export async function voidExpense(expenseId: string): Promise<VoidExpenseResult>
   }
 }
 
-function validateMutationInput(
-  input: ExpenseMutationInput & { groupId?: string; expenseId?: string },
-  identifierLabel: string,
-): void {
-  if (input.groupId !== undefined) assertValidUuid(input.groupId, identifierLabel);
-  if (input.expenseId !== undefined) assertValidUuid(input.expenseId, identifierLabel);
-  if (typeof input.description !== "string" || input.description.trim().length === 0 || input.description.trim().length > DESCRIPTION_MAX_LENGTH) {
-    throw new TypeError("description must contain 1-140 characters");
+function validateMutationInput(input: ExpenseMutationInput): void {
+  const description = input.description.trim();
+  if (description.length === 0 || description.length > DESCRIPTION_MAX_LENGTH) {
+    throw new TypeError(`description must contain 1-${DESCRIPTION_MAX_LENGTH} characters`);
   }
-  if (input.notes !== undefined && input.notes !== null && input.notes.length > NOTES_MAX_LENGTH) {
-    throw new TypeError("notes cannot exceed 2000 characters");
+  if (input.notes && input.notes.length > NOTES_MAX_LENGTH) {
+    throw new TypeError(`notes cannot exceed ${NOTES_MAX_LENGTH} characters`);
   }
+  if (input.amountPaise > MAX_TRANSACTION_PAISE) throw new RangeError("expense amount is too large");
   assertValidSplitType(input.splitType);
   validateExpenseAllocations(input.amountPaise, input.payers, input.splits);
 }
 
-async function refetchMutationResult(groupId: string, expenseId: unknown): Promise<ExpenseReadModel> {
-  if (typeof expenseId !== "string") throw new Error("Create expense RPC did not return an expense ID");
-  const expenses = await fetchGroupExpenses(groupId);
-  const created = expenses.find((expense) => expense.id === expenseId);
-  if (!created) throw new Error("Expense not found after create");
-  return created;
-}
-
-async function fetchGroupExpensesForMutation(expenseId: string): Promise<ExpenseReadModel[]> {
-  const result = await fetchGroupExpensesByExpenseId(expenseId);
-  return result;
-}
-
-async function fetchGroupExpensesByExpenseId(expenseId: string): Promise<ExpenseReadModel[]> {
-  const { data, error } = await supabase
-    .from("expenses")
-    .select("group_id")
-    .eq("id", expenseId)
-    .maybeSingle();
-  if (error) throw error;
-  if (!data) throw new Error("Expense not found after update");
-  return fetchGroupExpenses(data.group_id);
+async function readBack(expenseId: string): Promise<ExpenseReadModel> {
+  const expense = await fetchExpense(expenseId);
+  if (!expense) throw new Error("Expense not found after saving");
+  return expense;
 }

@@ -60,13 +60,8 @@ export function GroupActivityList({
             <View style={styles.main}>
               <Text style={styles.description}>{activity.description}</Text>
               <Text style={styles.meta}>
-                {activity.detail} · {formatDate(activity.date)}
-                {activity.voided
-                  ? " · Voided"
-                  : activity.kind === "settlement" &&
-                      activity.impactPaise === null
-                    ? " · Pending"
-                    : ""}
+                {activity.detail} · {formatDate(activity.createdAt)}
+                {activity.statusLabel ? ` · ${activity.statusLabel}` : ""}
               </Text>
             </View>
             <View style={styles.amount}>

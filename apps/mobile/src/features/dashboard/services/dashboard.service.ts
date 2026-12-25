@@ -1,71 +1,74 @@
-import type { UserBalance } from "@chillar/core";
-import { calculateGroupBalances } from "@/services/balances/balance.service";
-import { fetchGroupExpenses } from "@/services/expenses/expense.repository";
-import type { ExpenseReadModel } from "@/services/expenses/expense.types";
-import { fetchGroupPaymentHistory } from "@/services/settlements/settlement.service";
+import {
+  computeGroupBalances,
+  expenseImpactForUser,
+  paymentImpactForUser,
+} from "@/services/balances/balance.service";
+import { fetchExpensesForGroups } from "@/services/expenses/expense.repository";
 import { fetchUserGroups } from "@/services/groups/group.service";
-import type { DashboardActivity, DashboardData, DashboardGroup, PaymentRow } from "@/features/dashboard/types/dashboard.types";
+import { compareNewestFirst } from "@/services/pagination";
+import { fetchPaymentsForGroups } from "@/services/settlements/payment.repository";
+import type { DashboardActivity, DashboardData, DashboardGroup } from "@/features/dashboard/types/dashboard.types";
 import { calculateDashboardTotals } from "@/features/dashboard/utils/dashboard.calculations";
 
-function balanceForUser(balances: readonly UserBalance[], userId: string): number {
-  return balances.find((entry) => entry.userId === userId)?.balance ?? 0;
-}
-
-function expenseImpactForUser(expense: ExpenseReadModel, userId: string): number {
-  const paid = expense.core.payers
-    .filter((payer) => payer.userId === userId)
-    .reduce((total, payer) => total + payer.amountPaid, 0);
-  const owed = expense.core.splits
-    .filter((split) => split.userId === userId)
-    .reduce((total, split) => total + split.amountOwed, 0);
-  return paid - owed;
-}
-
-function latestActivity(expenses: readonly ExpenseReadModel[], payments: readonly PaymentRow[]): string | null {
-  const dates = [
-    ...expenses.map((expense) => expense.createdAt),
-    ...payments.filter((payment) => payment.status === "confirmed").map((payment) => payment.created_at),
-  ];
-  return dates.sort((a, b) => b.localeCompare(a))[0] ?? null;
-}
+const RECENT_ACTIVITY_LIMIT = 5;
 
 export async function fetchDashboard(userId: string): Promise<DashboardData> {
-  const userGroups = await fetchUserGroups(userId);
-  const results = await Promise.all(userGroups.map(async ({ group, memberCount }) => {
-    const [balanceResult, expenses, payments] = await Promise.all([
-      calculateGroupBalances(group.id),
-      fetchGroupExpenses(group.id),
-      fetchGroupPaymentHistory(group.id),
-    ]);
+  const userGroups = await fetchUserGroups();
+  const groupIds = userGroups.map(({ group }) => group.id);
+  const [expenses, allPayments] = await Promise.all([
+    fetchExpensesForGroups(groupIds),
+    fetchPaymentsForGroups(groupIds),
+  ]);
+  const payments = allPayments.filter((payment) => payment.status === "confirmed");
+
+  const groupNames = new Map(userGroups.map(({ group }) => [group.id, group.name]));
+  const activities = [
+    ...expenses.map((expense) => ({
+      id: `expense-${expense.id}`,
+      groupId: expense.groupId,
+      createdAt: expense.createdAt,
+      description: expense.description,
+      detail: `Paid by ${expense.core.payers.some((payer) => payer.userId === userId) ? "you" : "a group member"}`,
+      amount: expenseImpactForUser(expense, userId),
+    })),
+    ...payments.map((payment) => ({
+      id: `payment-${payment.id}`,
+      groupId: payment.group_id,
+      createdAt: payment.created_at,
+      description: payment.note?.trim() || "Settlement",
+      detail: `Initiated by ${payment.created_by === userId ? "you" : "a group member"}`,
+      amount: paymentImpactForUser(payment, userId),
+    })),
+  ].sort(compareNewestFirst);
+
+  const lastActivityByGroup = new Map<string, string>();
+  for (const { groupId, createdAt } of activities) {
+    if (!lastActivityByGroup.has(groupId)) lastActivityByGroup.set(groupId, createdAt);
+  }
+
+  const groups: DashboardGroup[] = userGroups.map(({ group, memberCount }) => {
+    const { balances } = computeGroupBalances(
+      group.id,
+      expenses.filter((expense) => expense.groupId === group.id),
+      payments,
+    );
     return {
       group,
       memberCount,
-      balance: balanceForUser(balanceResult.balances, userId),
-      expenses,
-      payments,
-      lastActivityAt: latestActivity(expenses, payments),
+      balance: balances.find((entry) => entry.userId === userId)?.balance ?? 0,
+      lastActivityAt: lastActivityByGroup.get(group.id) ?? null,
     };
-  }));
-  const totals = calculateDashboardTotals(results, userId);
-  const groups: DashboardGroup[] = results.map(({ expenses: _expenses, payments: _payments, ...result }) => result);
-  const activities: DashboardActivity[] = results.flatMap(({ group, expenses, payments }) => [
-    ...expenses.map((expense) => ({
-      id: `expense-${expense.id}`,
-      description: expense.description,
-      groupName: group.name,
-      detail: `Paid by ${expense.core.payers.some((payer) => payer.userId === userId) ? "you" : "a group member"}`,
-      date: expense.createdAt,
-      amount: expenseImpactForUser(expense, userId),
-    })),
-    ...payments.filter((payment) => payment.status === "confirmed").map((payment) => ({
-      id: `payment-${payment.id}`,
-      description: payment.note?.trim() || "Settlement",
-      groupName: group.name,
-      detail: `Initiated by ${payment.created_by === userId ? "you" : "a group member"}`,
-      date: payment.created_at,
-      amount: payment.from_user_id === userId ? -payment.amount_paise : payment.amount_paise,
-    })),
-  ]).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 5);
+  });
 
-  return { groups, activities, ...totals };
+  return {
+    groups,
+    activities: activities.slice(0, RECENT_ACTIVITY_LIMIT).map(
+      ({ groupId, createdAt, ...activity }): DashboardActivity => ({
+        ...activity,
+        date: createdAt,
+        groupName: groupNames.get(groupId) ?? "",
+      }),
+    ),
+    ...calculateDashboardTotals(groups.map(({ balance }) => balance)),
+  };
 }
