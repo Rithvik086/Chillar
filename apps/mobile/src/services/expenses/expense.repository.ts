@@ -1,4 +1,5 @@
 import { supabase } from "@/utils/supabase";
+import { compareNewestFirst, fetchAllById, PAGE_SIZE } from "@/services/pagination";
 import type {
   ExpensePayerRow,
   ExpenseReadModel,
@@ -9,39 +10,53 @@ import type {
 import { assertValidUuid } from "./expense.validation";
 import { mapExpense } from "./expense.mapper";
 
+// Embedding reads an expense and its allocations from one snapshot, so a concurrent edit cannot
+// be seen half-applied.
+const EXPENSE_WITH_ALLOCATIONS = "*, expense_payers(*), expense_splits(*)";
+
+type ExpenseWithAllocations = ExpenseRow & {
+  expense_payers: ExpensePayerRow[];
+  expense_splits: ExpenseSplitRow[];
+};
+
 export async function fetchGroupExpenses(
   groupId: string,
   options: ExpenseReadOptions = {},
 ): Promise<ExpenseReadModel[]> {
-  assertValidUuid(groupId, "group ID");
+  return fetchExpensesForGroups([groupId], options);
+}
 
-  let expenseQuery = supabase
+export async function fetchExpensesForGroups(
+  groupIds: readonly string[],
+  options: ExpenseReadOptions = {},
+): Promise<ExpenseReadModel[]> {
+  groupIds.forEach((groupId) => assertValidUuid(groupId, "group ID"));
+  if (groupIds.length === 0) return [];
+
+  const rows = await fetchAllById<ExpenseWithAllocations>((afterId) => {
+    let query = supabase
+      .from("expenses")
+      .select(EXPENSE_WITH_ALLOCATIONS)
+      .in("group_id", [...groupIds]);
+    if (!options.includeVoided) query = query.is("voided_at", null);
+    if (afterId !== null) query = query.gt("id", afterId);
+    return query.order("id").limit(PAGE_SIZE);
+  });
+  return rows.map(mapExpenseWithAllocations).sort(compareNewestFirst);
+}
+
+/** Returns null when the expense does not exist or the user cannot see it. Includes voided expenses. */
+export async function fetchExpense(expenseId: string): Promise<ExpenseReadModel | null> {
+  assertValidUuid(expenseId, "expense ID");
+  const { data, error } = await supabase
     .from("expenses")
-    .select("*")
-    .eq("group_id", groupId)
-    .order("created_at", { ascending: false });
-  if (!options.includeVoided) expenseQuery = expenseQuery.is("voided_at", null);
+    .select(EXPENSE_WITH_ALLOCATIONS)
+    .eq("id", expenseId)
+    .maybeSingle();
+  if (error) throw error;
+  return data ? mapExpenseWithAllocations(data) : null;
+}
 
-  const { data: expenseData, error: expenseError } = await expenseQuery;
-  if (expenseError) throw expenseError;
-  const expenses = expenseData as unknown as ExpenseRow[];
-  if (expenses.length === 0) return [];
-
-  const expenseIds = expenses.map((expense) => expense.id);
-  const [payerResult, splitResult] = await Promise.all([
-    supabase.from("expense_payers").select("*").in("expense_id", expenseIds),
-    supabase.from("expense_splits").select("*").in("expense_id", expenseIds),
-  ]);
-  if (payerResult.error) throw payerResult.error;
-  if (splitResult.error) throw splitResult.error;
-
-  const payers = payerResult.data as unknown as ExpensePayerRow[];
-  const splits = splitResult.data as unknown as ExpenseSplitRow[];
-  return expenses.map((expense) =>
-    mapExpense(
-      expense,
-      payers.filter((payer) => payer.expense_id === expense.id),
-      splits.filter((split) => split.expense_id === expense.id),
-    ),
-  );
+function mapExpenseWithAllocations(row: ExpenseWithAllocations): ExpenseReadModel {
+  return mapExpense(row, row.expense_payers, row.expense_splits);
 }

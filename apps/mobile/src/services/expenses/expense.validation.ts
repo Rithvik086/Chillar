@@ -7,8 +7,8 @@ import {
 import type { ExpenseAllocationInput, ExpenseSplitType } from "@/services/expenses/expense.types";
 
 export const MAX_EXPENSE_ALLOCATIONS = 20;
-const UUID_PATTERN =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+// Any UUID version, matching what the database accepts.
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const SPLIT_TYPES: readonly ExpenseSplitType[] = ["equal", "exact", "percentage", "shares"];
 
 export function assertValidUuid(value: string, label: string): void {

@@ -1,8 +1,8 @@
 import type { Database } from "@/types/database.types";
 import type { ExpenseReadModel } from "@/services/expenses/expense.types";
+import type { PaymentRow } from "@/services/settlements/payment.repository";
 
 export type GroupRow = Database["public"]["Tables"]["groups"]["Row"];
-export type PaymentRow = Database["public"]["Tables"]["payments"]["Row"];
 
 export interface GroupMember {
   id: string;
@@ -17,10 +17,11 @@ export interface GroupActivity {
   kind: "expense" | "settlement";
   description: string;
   detail: string;
-  date: string;
+  createdAt: string;
   amountPaise: number;
   impactPaise: number | null;
   voided: boolean;
+  statusLabel: string | null;
 }
 
 export interface GroupDetail {

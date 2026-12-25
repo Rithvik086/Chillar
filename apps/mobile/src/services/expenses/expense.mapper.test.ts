@@ -23,6 +23,8 @@ const header: ExpenseRow = {
   updated_at: "2026-01-01T00:00:00Z",
   voided_at: null,
   voided_by: null,
+  client_request_id: null,
+  client_request_hash: null,
 };
 
 function payer(expense_id: string, user_id: string, amount_paid_paise: number): ExpensePayerRow {
