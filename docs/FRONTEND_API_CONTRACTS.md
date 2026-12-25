@@ -127,7 +127,7 @@ Load members with `includeFormer: true` wherever old expenses or payments show n
 - For a QR code, encode `link` as it is.
 - If `isMember` is true, open the group with `groupId` instead of offering to join.
 
-Links look like `chillar://join/<token>`. Two things still need doing in the app: a `join/[token]` route, and keeping the link through sign-in, because `AuthGate` currently sends a new user to Home. Many chat apps do not make `chillar://` links tappable. That needs a web domain (see the completion report).
+Links look like `chillar://join/<token>`. The `join/[token]` route opens them. One thing still needs doing in the app: keeping the link through sign-in, because `AuthGate` sends a new user to Home. Until then they open the link again, or paste it under Groups. Many chat apps do not make `chillar://` links tappable. That needs a web domain (see the completion report).
 
 ## Expenses
 
