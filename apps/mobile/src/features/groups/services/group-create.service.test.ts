@@ -4,7 +4,6 @@ import { createGroup } from "./group-create.service";
 const { from, rpc } = vi.hoisted(() => ({ from: vi.fn(), rpc: vi.fn() }));
 vi.mock("@/utils/supabase", () => ({ supabase: { from, rpc } }));
 
-const userId = "11111111-1111-4111-8111-111111111111";
 const groupId = "22222222-2222-4222-8222-222222222222";
 
 beforeEach(() => {
@@ -12,24 +11,11 @@ beforeEach(() => {
   rpc.mockResolvedValue({ data: groupId, error: null });
 });
 
-function insertQuery(result: unknown) {
-  const query = { select: vi.fn(), eq: vi.fn(), single: vi.fn() };
-  query.select.mockReturnValue(query);
-  query.eq.mockReturnValue(query);
-  query.single.mockResolvedValue(result);
-  from.mockReturnValue(query);
-  return query;
-}
-
 describe("createGroup", () => {
-  it("creates a group using the authenticated user and returns the selected row", async () => {
-    const row = { id: groupId, name: "Trip", created_by: userId };
-    const query = insertQuery({ data: row, error: null });
-    await expect(createGroup({ name: " Trip ", description: " Costs ", type: "Trip" })).resolves.toEqual({ group: row, groupType: "Trip" });
-    expect(rpc).toHaveBeenCalledWith("create_group", {
-      p_name: "Trip",
-      p_description: "Costs",
-    });
+  it("returns the new ID without a second request that could fail after the group exists", async () => {
+    await expect(createGroup({ name: " Trip ", description: " Costs ", type: "Trip" })).resolves.toEqual({ groupId, groupType: "Trip" });
+    expect(rpc).toHaveBeenCalledWith("create_group", { p_name: "Trip", p_description: "Costs" });
+    expect(from).not.toHaveBeenCalled();
   });
 
   it("rejects unauthenticated creation before writing", async () => {
