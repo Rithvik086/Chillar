@@ -12,19 +12,19 @@
       "supportsTablet": true
     },
     "androidStatusBar": {
-      "backgroundColor": "#F8F9FF",
+      "backgroundColor": "#F5EBD7",
       "barStyle": "dark-content",
       "translucent": false
     },
     "androidNavigationBar": {
-      "backgroundColor": "#F8F9FF",
+      "backgroundColor": "#FFFDF8",
       "barStyle": "dark-content",
       "visible": "visible",
       "enforceContrast": false
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#BC4935",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
