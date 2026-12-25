@@ -1,37 +1,53 @@
-import { Link } from "expo-router";
+import { useRouter } from "expo-router";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import type { ReactElement } from "react";
 import { dashboardColors } from "@/features/dashboard/theme";
 
-export function BottomNav(): ReactElement {
+type Tab = "home" | "groups" | "profile";
+
+const TAB_ROUTES = {
+  home: "/(app)",
+  groups: "/(app)/groups",
+  profile: "/(app)/profile",
+} as const;
+
+export function BottomNav({ active }: { active: Tab }): ReactElement {
+  const router = useRouter();
+
+  function open(tab: Tab): void {
+    if (tab === active) return;
+    // Home stays at the bottom of the stack, so switching tabs never piles up screens.
+    if (tab === "home") router.dismissTo(TAB_ROUTES.home);
+    else if (active === "home") router.push(TAB_ROUTES[tab]);
+    else router.replace(TAB_ROUTES[tab]);
+  }
+
+  const item = (tab: Tab, icon: string, label: string): ReactElement => (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ selected: tab === active }}
+      onPress={() => open(tab)}
+      style={styles.item}
+    >
+      <Text style={styles.icon}>{icon}</Text>
+      <Text style={tab === active ? styles.active : styles.label}>{label}</Text>
+    </Pressable>
+  );
+
   return (
     <View style={styles.nav}>
-      <Link href="/(app)" asChild>
-        <Pressable accessibilityRole="button" style={styles.item}>
-          <Text style={styles.icon}>⌂</Text>
-          <Text style={styles.active}>Home</Text>
-        </Pressable>
-      </Link>
-      <Link href="/(app)/groups" asChild>
-        <Pressable accessibilityRole="button" style={styles.item}>
-          <Text style={styles.icon}>♧</Text>
-          <Text style={styles.label}>Groups</Text>
-        </Pressable>
-      </Link>
-      <Pressable
+      {item("home", "⌂", "Home")}
+      {item("groups", "♧", "Groups")}
+      <View
+        accessible
         accessibilityRole="button"
         accessibilityState={{ disabled: true }}
-        style={styles.item}
+        style={[styles.item, styles.disabled]}
       >
         <Text style={styles.icon}>▤</Text>
         <Text style={styles.label}>Activity</Text>
-      </Pressable>
-      <Link href="/(app)/profile" asChild>
-        <Pressable accessibilityRole="button" style={styles.item}>
-          <Text style={styles.icon}>◎</Text>
-          <Text style={styles.label}>Profile</Text>
-        </Pressable>
-      </Link>
+      </View>
+      {item("profile", "◎", "Profile")}
     </View>
   );
 }
@@ -56,6 +72,7 @@ const styles = StyleSheet.create({
     minWidth: 64,
     gap: 2,
   },
+  disabled: { opacity: 0.4 },
   icon: { color: dashboardColors.text, fontSize: 22 },
   active: { color: dashboardColors.primary, fontSize: 12, fontWeight: "700" },
   label: { color: dashboardColors.secondary, fontSize: 12 },
