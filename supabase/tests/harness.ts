@@ -51,11 +51,15 @@ export async function startTestDatabase(): Promise<TestDatabase> {
 
   const connection = { host: "127.0.0.1", port, user: "postgres", password: "postgres", database: "postgres" };
   const pool = new pg.Pool({ ...connection, max: 10 });
+  // pool.end() resolves before its connections have closed, so track them and wait before stopping the server.
+  const closed: Promise<unknown>[] = [];
+  pool.on("connect", (client) => closed.push(new Promise((resolve) => client.once("end", resolve))));
   const admin = new pg.Client(connection);
 
   const stop = async (): Promise<void> => {
     await admin.end().catch(() => {});
     await pool.end().catch(() => {});
+    await Promise.all(closed);
     await server.stop();
     rmSync(databaseDir, { recursive: true, force: true });
   };
