@@ -1,12 +1,11 @@
 import { useRouter, useLocalSearchParams } from "expo-router";
-import {
-  ActivityIndicator,
-  StyleSheet,
-  Text,
-} from "react-native";
+import { ActivityIndicator, StyleSheet } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useEffect, useState, type ReactElement } from "react";
 import { exchangeOAuthCallback } from "@/auth/oauth";
+import { colors, space } from "@/shared/theme";
+import { AppText } from "@/shared/ui/AppText";
+import { Button } from "@/shared/ui/Button";
 
 export default function OAuthCallbackScreen(): ReactElement {
   const router = useRouter();
@@ -34,17 +33,12 @@ export default function OAuthCallbackScreen(): ReactElement {
     <SafeAreaView style={styles.container}>
       {errorMessage ? (
         <>
-          <Text style={styles.error}>{errorMessage}</Text>
-          <Text
-            accessibilityRole="button"
-            onPress={() => router.replace("/(auth)/sign-in")}
-            style={styles.back}
-          >
-            Back to sign in
-          </Text>
+          <AppText variant="section" style={styles.message}>Sign-in didn't finish</AppText>
+          <AppText tone="muted" style={styles.message}>{errorMessage}</AppText>
+          <Button label="Back to sign in" onPress={() => router.replace("/(auth)/sign-in")} />
         </>
       ) : (
-        <ActivityIndicator size="large" color="#2563eb" />
+        <ActivityIndicator size="large" color={colors.primary} />
       )}
     </SafeAreaView>
   );
@@ -68,9 +62,9 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "#f8fafc",
-    padding: 24,
+    gap: space.lg,
+    padding: space.xl,
+    backgroundColor: colors.paper,
   },
-  error: { color: "#b91c1c", textAlign: "center" },
-  back: { color: "#2563eb", fontWeight: "600", marginTop: 16, padding: 8 },
+  message: { textAlign: "center", maxWidth: 340 },
 });
