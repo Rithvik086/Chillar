@@ -73,3 +73,16 @@ export function rupeesToPaise(rupees: string): Paise {
   }
   return Number(paiseBigInt);
 }
+
+/**
+ * Formats paise as rupees with Indian digit grouping, such as "₹1,23,456" or "-₹0.05". Uses only
+ * integers and string operations, so every device shows the same text.
+ */
+export function formatPaise(paise: number, options: { signed?: boolean } = {}): string {
+  assertSafeBalance(paise, "amount");
+  const absolute = Math.abs(paise);
+  const fraction = absolute % 100;
+  const rupees = String((absolute - fraction) / 100).replace(/(\d)(?=(\d\d)+\d$)/g, "$1,");
+  const sign = paise < 0 ? "-" : options.signed && paise > 0 ? "+" : "";
+  return `${sign}₹${rupees}${fraction === 0 ? "" : `.${String(fraction).padStart(2, "0")}`}`;
+}
