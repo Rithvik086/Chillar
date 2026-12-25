@@ -1,8 +1,10 @@
 import {
+  basisPointsToPercentage,
   validateExpense,
   type Expense,
   type ExpensePayer,
   type ExpenseSplit,
+  type SplitInput,
 } from "@chillar/core";
 import type {
   ExpensePayerRow,
@@ -10,11 +12,8 @@ import type {
   ExpenseRow,
   ExpenseSplitRow,
 } from "./expense.types";
-import {
-  assertValidSplitType,
-  assertValidUuid,
-  validateExpenseAllocations,
-} from "./expense.validation";
+import { assertValidUuid } from "@/services/validation";
+import { assertValidSplitType } from "./expense.validation";
 
 export function mapExpense(
   row: ExpenseRow,
@@ -47,12 +46,6 @@ export function mapExpense(
     throw new TypeError("split row does not belong to the expense");
   }
 
-  validateExpenseAllocations(
-    row.amount_paise,
-    payers.map(({ userId, amountPaid }) => ({ userId, amount: amountPaid })),
-    splits.map(({ userId, amountOwed }) => ({ userId, amount: amountOwed })),
-  );
-
   const core: Expense = {
     id: row.id,
     groupId: row.group_id,
@@ -75,6 +68,23 @@ export function mapExpense(
     updatedAt: row.updated_at,
     voidedAt: row.voided_at,
     voidedBy: row.voided_by,
+    split: toSplitInput(row.split_type, splitRows),
     core,
   };
+}
+
+function toSplitInput(type: SplitInput["type"], rows: readonly ExpenseSplitRow[]): SplitInput {
+  // Expenses saved before the entered values were stored can only be shown as exact amounts.
+  const hasInputs = rows.every(({ input_value: value }) => value !== null);
+  if (type === "equal") return { type, participants: rows.map((row) => ({ userId: row.user_id })) };
+  if (type === "percentage" && hasInputs) {
+    return {
+      type,
+      participants: rows.map((row) => ({ userId: row.user_id, percentage: basisPointsToPercentage(row.input_value!) })),
+    };
+  }
+  if (type === "shares" && hasInputs) {
+    return { type, participants: rows.map((row) => ({ userId: row.user_id, shares: row.input_value! })) };
+  }
+  return { type: "exact", participants: rows.map((row) => ({ userId: row.user_id, amount: row.share_amount_paise })) };
 }

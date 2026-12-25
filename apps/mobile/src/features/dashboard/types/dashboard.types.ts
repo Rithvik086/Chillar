@@ -1,9 +1,6 @@
-import type { UserGroup } from "@/services/groups/group.service";
+import type { GroupSummary } from "@/services/groups/group.types";
 
-export interface DashboardGroup extends UserGroup {
-  balance: number;
-  lastActivityAt: string | null;
-}
+export type DashboardGroup = GroupSummary;
 
 export interface DashboardActivity {
   id: string;

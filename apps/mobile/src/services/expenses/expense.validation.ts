@@ -1,21 +1,29 @@
 import {
   assertSafePaise,
   assertUniqueUserIds,
-  validateExpense,
-  type Expense,
+  calculateSplit,
+  DuplicateUserIdError,
+  EmptyParticipantsError,
+  InvalidShareWeightsError,
+  MAX_TRANSACTION_PAISE,
+  PercentageTotalMismatchError,
+  SplitTotalMismatchError,
+  type SplitInput,
 } from "@chillar/core";
-import type { ExpenseAllocationInput, ExpenseSplitType } from "@/services/expenses/expense.types";
+import type { FieldErrors } from "@/services/errors";
+import type {
+  ExpenseAllocationInput,
+  ExpenseField,
+  ExpenseMutationInput,
+  ExpenseSplitType,
+} from "@/services/expenses/expense.types";
+import { assertValidUuid } from "@/services/validation";
 
 export const MAX_EXPENSE_ALLOCATIONS = 20;
-// Any UUID version, matching what the database accepts.
-const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export const DESCRIPTION_MAX_LENGTH = 140;
+export const NOTES_MAX_LENGTH = 2000;
+export const MAX_SHARES = 1_000_000;
 const SPLIT_TYPES: readonly ExpenseSplitType[] = ["equal", "exact", "percentage", "shares"];
-
-export function assertValidUuid(value: string, label: string): void {
-  if (!UUID_PATTERN.test(value)) {
-    throw new TypeError(`${label} must be a valid UUID`);
-  }
-}
 
 export function assertValidSplitType(value: string): asserts value is ExpenseSplitType {
   if (!SPLIT_TYPES.includes(value as ExpenseSplitType)) {
@@ -23,42 +31,68 @@ export function assertValidSplitType(value: string): asserts value is ExpenseSpl
   }
 }
 
-export function validateExpenseAllocations(
-  totalAmount: number,
-  payers: readonly ExpenseAllocationInput[],
-  splits: readonly ExpenseAllocationInput[],
-): void {
-  assertSafePaise(totalAmount, "totalAmount", false);
-  if (payers.length === 0 || payers.length > MAX_EXPENSE_ALLOCATIONS) {
-    throw new RangeError(`an expense requires 1-${MAX_EXPENSE_ALLOCATIONS} payers`);
+/** Checks a form before saving. Returns a message for each field that needs attention. */
+export function validateExpenseInput(input: ExpenseMutationInput): FieldErrors<ExpenseField> {
+  const errors: FieldErrors<ExpenseField> = {};
+  const description = input.description.trim();
+  if (description.length === 0) errors.description = "Enter a description.";
+  else if (description.length > DESCRIPTION_MAX_LENGTH) {
+    errors.description = `Descriptions can be up to ${DESCRIPTION_MAX_LENGTH} characters.`;
   }
-  if (splits.length === 0 || splits.length > MAX_EXPENSE_ALLOCATIONS) {
-    throw new RangeError(`an expense requires 1-${MAX_EXPENSE_ALLOCATIONS} participants`);
-  }
+  if ((input.notes?.length ?? 0) > NOTES_MAX_LENGTH) errors.notes = `Notes can be up to ${NOTES_MAX_LENGTH} characters.`;
 
-  assertUniqueUserIds(payers.map(({ userId }) => userId), "payer");
-  assertUniqueUserIds(splits.map(({ userId }) => userId), "participant");
-  payers.forEach(({ userId, amount }) => {
-    assertValidUuid(userId, "payer user ID");
-    assertSafePaise(amount, `payment by ${userId}`, false);
-  });
-  splits.forEach(({ userId, amount }) => {
-    assertValidUuid(userId, "participant user ID");
-    assertSafePaise(amount, `share for ${userId}`);
-  });
-
-  const payerTotal = payers.reduce((sum, payer) => sum + payer.amount, 0);
-  const splitTotal = splits.reduce((sum, split) => sum + split.amount, 0);
-  if (payerTotal !== totalAmount) {
-    throw new RangeError("payer contributions must equal totalAmount");
+  if (!Number.isSafeInteger(input.amountPaise) || input.amountPaise <= 0) {
+    errors.amount = "Enter an amount greater than zero.";
+    return errors; // The amounts below cannot be checked without a total.
   }
-  if (splitTotal !== totalAmount) {
-    throw new RangeError("participant shares must equal totalAmount");
+  if (input.amountPaise > MAX_TRANSACTION_PAISE) {
+    errors.amount = "The amount can't be more than ₹100 crore.";
+    return errors;
   }
+  const payers = payersError(input.amountPaise, input.payers);
+  if (payers) errors.payers = payers;
+  const split = splitError(input.amountPaise, input.split);
+  if (split) errors.split = split;
+  return errors;
 }
 
-export function validateCoreExpense(expense: Expense): void {
-  assertValidUuid(expense.id, "expense ID");
-  if (expense.groupId !== undefined) assertValidUuid(expense.groupId, "group ID");
-  validateExpense(expense);
+function payersError(total: number, payers: readonly ExpenseAllocationInput[]): string | undefined {
+  if (payers.length === 0) return "Choose who paid.";
+  if (payers.length > MAX_EXPENSE_ALLOCATIONS) return `Up to ${MAX_EXPENSE_ALLOCATIONS} people can pay.`;
+  try {
+    assertUniqueUserIds(payers.map(({ userId }) => userId), "payer");
+  } catch {
+    return "Each person can be added only once.";
+  }
+  try {
+    payers.forEach(({ userId, amount }) => {
+      assertValidUuid(userId, "payer");
+      assertSafePaise(amount, "payment", false);
+    });
+  } catch {
+    return "Everyone who paid needs an amount greater than zero.";
+  }
+  return payers.reduce((sum, { amount }) => sum + amount, 0) === total
+    ? undefined
+    : "The amounts paid must add up to the total.";
+}
+
+function splitError(total: number, split: SplitInput): string | undefined {
+  if (split.participants.length > MAX_EXPENSE_ALLOCATIONS) return `Up to ${MAX_EXPENSE_ALLOCATIONS} people can share an expense.`;
+  try {
+    split.participants.forEach(({ userId }) => assertValidUuid(userId, "participant"));
+    calculateSplit(total, split);
+  } catch (error) {
+    if (split.participants.length === 0 || error instanceof EmptyParticipantsError) return "Choose who shares this expense.";
+    if (error instanceof DuplicateUserIdError) return "Each person can be added only once.";
+    if (error instanceof SplitTotalMismatchError) return "The shares must add up to the total.";
+    if (error instanceof PercentageTotalMismatchError) return "The percentages must add up to 100%.";
+    if (error instanceof InvalidShareWeightsError) return "Shares must be whole numbers of 1 or more.";
+    if (split.type === "percentage") return "Enter each percentage with at most two decimals.";
+    return "Check each person's share.";
+  }
+  if (split.type === "shares" && split.participants.some(({ shares }) => shares > MAX_SHARES)) {
+    return "The number of shares is too large.";
+  }
+  return undefined;
 }

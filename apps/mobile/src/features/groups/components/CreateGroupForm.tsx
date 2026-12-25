@@ -2,19 +2,19 @@ import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { useState, type ReactElement } from "react";
 import { dashboardColors } from "@/features/dashboard/theme";
 import { useCreateGroup } from "@/features/groups/hooks/useCreateGroup";
-import { validateGroupInput } from "@/features/groups/validation/group.validation";
-import type { CreateGroupInput, GroupType } from "@/features/groups/types/group.types";
+import { validateGroupInput } from "@/services/groups/group.validation";
+import type { GroupDetailsInput, GroupType } from "@/services/groups/group.types";
 import { GroupTypeSelector } from "@/features/groups/components/GroupTypeSelector";
 
 export function CreateGroupForm({ onSuccess, onCancel }: { onSuccess: (groupId: string) => void; onCancel: () => void }): ReactElement {
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
-  const [type, setType] = useState<GroupType>("Friends");
+  const [type, setType] = useState<GroupType>("friends");
   const [validationErrors, setValidationErrors] = useState<{ name?: string; description?: string }>({});
   const { submit, isSubmitting, error } = useCreateGroup();
 
   async function handleSubmit(): Promise<void> {
-    const input: CreateGroupInput = { name, description, type };
+    const input: GroupDetailsInput = { name, description, type };
     const errors = validateGroupInput(input);
     setValidationErrors(errors);
     if (Object.keys(errors).length > 0) return;

@@ -31,8 +31,8 @@ function payer(expense_id: string, user_id: string, amount_paid_paise: number): 
   return { id: crypto.randomUUID(), expense_id, user_id, amount_paid_paise, created_at: header.created_at };
 }
 
-function split(expense_id: string, user_id: string, share_amount_paise: number): ExpenseSplitRow {
-  return { id: crypto.randomUUID(), expense_id, user_id, share_amount_paise, created_at: header.created_at };
+function split(expense_id: string, user_id: string, share_amount_paise: number, input_value: number | null = null): ExpenseSplitRow {
+  return { id: crypto.randomUUID(), expense_id, user_id, share_amount_paise, input_value, created_at: header.created_at };
 }
 
 describe("mapExpense", () => {
@@ -56,6 +56,21 @@ describe("mapExpense", () => {
       [split(header.id, participant, 3000)],
     );
     expect(result.core.status).toBe("voided");
+  });
+
+  it("returns the split as it was entered, ready for an edit form", () => {
+    const map = (split_type: string, inputs: [number | null, number | null]) =>
+      mapExpense({ ...header, split_type }, [payer(header.id, payerA, 3000)], [
+        split(header.id, payerA, 1000, inputs[0]), split(header.id, payerB, 2000, inputs[1]),
+      ]).split;
+    expect(map("percentage", [3333, 6667])).toEqual({
+      type: "percentage", participants: [{ userId: payerA, percentage: "33.33" }, { userId: payerB, percentage: "66.67" }],
+    });
+    expect(map("shares", [1, 2])).toEqual({ type: "shares", participants: [{ userId: payerA, shares: 1 }, { userId: payerB, shares: 2 }] });
+    expect(map("equal", [null, null])).toEqual({ type: "equal", participants: [{ userId: payerA }, { userId: payerB }] });
+    const exact = { type: "exact", participants: [{ userId: payerA, amount: 1000 }, { userId: payerB, amount: 2000 }] };
+    expect(map("exact", [null, null])).toEqual(exact);
+    expect(map("shares", [null, null])).toEqual(exact);
   });
 
   it("does not use legacy paid_by as payer data", () => {

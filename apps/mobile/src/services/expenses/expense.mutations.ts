@@ -1,105 +1,68 @@
-import { MAX_TRANSACTION_PAISE } from "@chillar/core";
+import { calculateSplit } from "@chillar/core";
+import { invalidFields, ServiceError, serviceCall } from "@/services/errors";
+import { assertValidUuid } from "@/services/validation";
 import { supabase } from "@/utils/supabase";
 import { fetchExpense } from "./expense.repository";
-import {
-  assertValidSplitType,
-  assertValidUuid,
-  validateExpenseAllocations,
-} from "./expense.validation";
-import { mapExpenseError } from "./expense.errors";
-import type {
-  CreateExpenseInput,
-  ExpenseReadModel,
-  ExpenseMutationInput,
-  UpdateExpenseInput,
-  VoidExpenseResult,
-} from "./expense.types";
+import { validateExpenseInput } from "./expense.validation";
+import type { CreateExpenseInput, ExpenseMutationInput, ExpenseReadModel, UpdateExpenseInput } from "./expense.types";
 
-const DESCRIPTION_MAX_LENGTH = 140;
-const NOTES_MAX_LENGTH = 2000;
-
-export async function createExpense(input: CreateExpenseInput): Promise<ExpenseReadModel> {
-  try {
+export function createExpense(input: CreateExpenseInput): Promise<ExpenseReadModel> {
+  return serviceCall("expense", async () => {
     assertValidUuid(input.groupId, "group ID");
     assertValidUuid(input.clientRequestId, "client request ID");
-    validateMutationInput(input);
     const { data: expenseId, error } = await supabase.rpc("create_expense_multi", {
       p_group_id: input.groupId,
-      p_description: input.description.trim(),
-      p_amount_paise: input.amountPaise,
-      p_payers: input.payers.map(({ userId, amount }) => ({
-        user_id: userId,
-        amount_paid_paise: amount,
-      })),
-      p_split_type: input.splitType,
-      p_splits: input.splits.map(({ userId, amount }) => ({
-        user_id: userId,
-        share_amount_paise: amount,
-      })),
-      p_notes: input.notes ?? undefined,
       p_client_request_id: input.clientRequestId,
+      ...toArguments(input),
     });
     if (error) throw error;
-    return await readBack(expenseId);
-  } catch (error) {
-    throw mapExpenseError(error);
-  }
+    return readBack(expenseId);
+  });
 }
 
-export async function updateExpense(input: UpdateExpenseInput): Promise<ExpenseReadModel> {
-  try {
+/** Safe to retry: saving the same details again changes nothing. */
+export function updateExpense(input: UpdateExpenseInput): Promise<ExpenseReadModel> {
+  return serviceCall("expense", async () => {
     assertValidUuid(input.expenseId, "expense ID");
-    validateMutationInput(input);
     const { error } = await supabase.rpc("update_expense_multi", {
       p_expense_id: input.expenseId,
-      p_description: input.description.trim(),
-      p_amount_paise: input.amountPaise,
-      p_payers: input.payers.map(({ userId, amount }) => ({
-        user_id: userId,
-        amount_paid_paise: amount,
-      })),
-      p_split_type: input.splitType,
-      p_splits: input.splits.map(({ userId, amount }) => ({
-        user_id: userId,
-        share_amount_paise: amount,
-      })),
-      p_notes: input.notes ?? undefined,
+      p_expected_updated_at: input.expectedUpdatedAt,
+      ...toArguments(input),
     });
     if (error) throw error;
-    return await readBack(input.expenseId);
-  } catch (error) {
-    throw mapExpenseError(error);
-  }
+    return readBack(input.expenseId);
+  });
 }
 
-export async function voidExpense(expenseId: string): Promise<VoidExpenseResult> {
-  try {
+/** Voiding keeps the expense in the history but removes it from every balance. Safe to retry. */
+export function voidExpense(expenseId: string): Promise<void> {
+  return serviceCall("expense", async () => {
     assertValidUuid(expenseId, "expense ID");
-    const { error } = await supabase.rpc("void_expense", {
-      p_expense_id: expenseId,
-    });
-    if (error) throw error;
-    return { success: true, expenseId };
-  } catch (error) {
-    throw mapExpenseError(error);
-  }
+    const { error } = await supabase.rpc("void_expense", { p_expense_id: expenseId });
+    // An earlier attempt, or someone else, has already done exactly this.
+    if (error && error.details !== "already_voided") throw error;
+  });
 }
 
-function validateMutationInput(input: ExpenseMutationInput): void {
-  const description = input.description.trim();
-  if (description.length === 0 || description.length > DESCRIPTION_MAX_LENGTH) {
-    throw new TypeError(`description must contain 1-${DESCRIPTION_MAX_LENGTH} characters`);
-  }
-  if (input.notes && input.notes.length > NOTES_MAX_LENGTH) {
-    throw new TypeError(`notes cannot exceed ${NOTES_MAX_LENGTH} characters`);
-  }
-  if (input.amountPaise > MAX_TRANSACTION_PAISE) throw new RangeError("expense amount is too large");
-  assertValidSplitType(input.splitType);
-  validateExpenseAllocations(input.amountPaise, input.payers, input.splits);
+function toArguments(input: ExpenseMutationInput) {
+  const errors = validateExpenseInput(input);
+  if (Object.keys(errors).length > 0) throw invalidFields(errors);
+  return {
+    p_description: input.description.trim(),
+    p_amount_paise: input.amountPaise,
+    p_payers: input.payers.map(({ userId, amount }) => ({ user_id: userId, amount_paid_paise: amount })),
+    p_split_type: input.split.type,
+    p_splits: calculateSplit(input.amountPaise, input.split).map(({ userId, amountOwed, inputValue }) => ({
+      user_id: userId,
+      share_amount_paise: amountOwed,
+      input_value: inputValue,
+    })),
+    p_notes: input.notes?.trim() || undefined,
+  };
 }
 
 async function readBack(expenseId: string): Promise<ExpenseReadModel> {
   const expense = await fetchExpense(expenseId);
-  if (!expense) throw new Error("Expense not found after saving");
+  if (!expense) throw new ServiceError("not_found", "The expense was saved but could not be loaded.");
   return expense;
 }

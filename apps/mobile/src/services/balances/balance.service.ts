@@ -7,22 +7,30 @@ import {
   type ProposedSettlement,
   type SettlementSuggestion,
 } from "@chillar/core";
-import { fetchGroupExpenses } from "@/services/expenses/expense.repository";
+import { serviceCall } from "@/services/errors";
 import type { ExpenseReadModel } from "@/services/expenses/expense.types";
-import { assertValidUuid } from "@/services/expenses/expense.validation";
-import { fetchPaymentsForGroups, type PaymentRow } from "@/services/settlements/payment.repository";
+import type { PaymentRow } from "@/services/settlements/payment.repository";
+import { assertValidUuid } from "@/services/validation";
+import { supabase } from "@/utils/supabase";
 
 export interface GroupBalanceResult {
   balances: Balances;
   debts: readonly SettlementSuggestion[];
 }
 
-export async function calculateGroupBalances(groupId: string): Promise<GroupBalanceResult> {
-  const [expenses, payments] = await Promise.all([
-    fetchGroupExpenses(groupId),
-    fetchPaymentsForGroups([groupId]),
-  ]);
-  return computeGroupBalances(groupId, expenses, payments);
+/**
+ * Everyone's balance in a group, including former members and people at zero, and who should pay
+ * whom to settle up. The database adds up the records; nothing about a balance is ever stored.
+ */
+export function fetchGroupBalances(groupId: string): Promise<GroupBalanceResult> {
+  return serviceCall("group", async () => {
+    assertValidUuid(groupId, "group ID");
+    const { data, error } = await supabase.rpc("get_group_balances", { p_group_id: groupId });
+    if (error) throw error;
+    const balances = data.map((row) => ({ userId: row.user_id, balance: row.balance_paise }));
+    // Also checks that the balances are safe integers that add up to zero.
+    return { balances, debts: simplifyDebts(balances) };
+  });
 }
 
 /** Derives balances from records that are already loaded. Only active expenses and confirmed payments count. */

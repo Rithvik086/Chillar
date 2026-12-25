@@ -1,8 +1,6 @@
-import type { Database } from "@/types/database.types";
 import type { ExpenseReadModel } from "@/services/expenses/expense.types";
+import type { Group } from "@/services/groups/group.types";
 import type { PaymentRow } from "@/services/settlements/payment.repository";
-
-export type GroupRow = Database["public"]["Tables"]["groups"]["Row"];
 
 export interface GroupMember {
   id: string;
@@ -25,7 +23,7 @@ export interface GroupActivity {
 }
 
 export interface GroupDetail {
-  group: GroupRow;
+  group: Group;
   members: GroupMember[];
   expenses: ExpenseReadModel[];
   payments: PaymentRow[];

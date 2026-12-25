@@ -1,30 +1,56 @@
-import { compareNewestFirst, fetchAllById, PAGE_SIZE } from "@/services/pagination";
+import { serviceCall } from "@/services/errors";
+import type { Group, GroupRole, GroupSummary, GroupType } from "@/services/groups/group.types";
+import { compareNewestFirst } from "@/services/pagination";
+import { assertValidUuid } from "@/services/validation";
 import { supabase } from "@/utils/supabase";
-import type { Database } from "@/types/database.types";
 
-type GroupRow = Database["public"]["Tables"]["groups"]["Row"];
-
-export interface UserGroup {
-  group: GroupRow;
-  memberCount: number;
+/** The signed-in user's groups, newest first, with their balance in each. */
+export function fetchGroupSummaries(options: { includeArchived?: boolean } = {}): Promise<GroupSummary[]> {
+  return serviceCall("group", async () => {
+    const { data, error } = await supabase.rpc("get_group_overviews");
+    if (error) throw error;
+    return data
+      .map((row): GroupSummary => ({
+        group: toGroup({ ...row, id: row.group_id }),
+        role: row.role as GroupRole,
+        memberCount: row.member_count,
+        balance: row.balance_paise,
+        paymentsToConfirm: row.payments_to_confirm,
+        lastActivityAt: row.last_activity_at,
+      }))
+      .filter(({ group }) => options.includeArchived || group.archivedAt === null)
+      .sort((a, b) => compareNewestFirst(a.group, b.group));
+  });
 }
 
-/** Groups the signed-in user is an active member of; row level security does the filtering. */
-export async function fetchUserGroups(): Promise<UserGroup[]> {
-  const rows = await fetchAllById<GroupRow & { group_members: { user_id: string }[] }>((afterId) => {
-    let query = supabase
+/** Returns null when the group does not exist or the user is not an active member. */
+export function fetchGroup(groupId: string): Promise<Group | null> {
+  return serviceCall("group", async () => {
+    assertValidUuid(groupId, "group ID");
+    const { data, error } = await supabase
       .from("groups")
-      .select("*, group_members(user_id)")
-      .eq("group_members.status", "active");
-    if (afterId !== null) query = query.gt("id", afterId);
-    return query.order("id").limit(PAGE_SIZE);
+      .select("id, name, description, group_type, created_at, archived_at")
+      .eq("id", groupId)
+      .maybeSingle();
+    if (error) throw error;
+    return data ? toGroup(data) : null;
   });
-  return rows
-    .map(({ group_members: members, ...group }) => ({ group, memberCount: members.length }))
-    .sort((a, b) =>
-      compareNewestFirst(
-        { id: a.group.id, createdAt: a.group.created_at },
-        { id: b.group.id, createdAt: b.group.created_at },
-      ),
-    );
+}
+
+function toGroup(row: {
+  id: string;
+  name: string;
+  description: string | null;
+  group_type: string;
+  created_at: string;
+  archived_at: string | null;
+}): Group {
+  return {
+    id: row.id,
+    name: row.name,
+    description: row.description,
+    type: row.group_type as GroupType,
+    createdAt: row.created_at,
+    archivedAt: row.archived_at,
+  };
 }

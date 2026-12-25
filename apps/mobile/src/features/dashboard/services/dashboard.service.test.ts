@@ -3,14 +3,15 @@ import { formatRupees } from "@/features/dashboard/utils/dashboard.formatters";
 import { calculateDashboardTotals } from "@/features/dashboard/utils/dashboard.calculations";
 import { fetchDashboard } from "./dashboard.service";
 
-const { fetchUserGroups, fetchExpensesForGroups, fetchPaymentsForGroups } = vi.hoisted(() => ({
-  fetchUserGroups: vi.fn(),
-  fetchExpensesForGroups: vi.fn(),
-  fetchPaymentsForGroups: vi.fn(),
+const { fetchGroupSummaries, fetchExpensePage, fetchPaymentPage } = vi.hoisted(() => ({
+  fetchGroupSummaries: vi.fn(),
+  fetchExpensePage: vi.fn(),
+  fetchPaymentPage: vi.fn(),
 }));
-vi.mock("@/services/groups/group.service", () => ({ fetchUserGroups }));
-vi.mock("@/services/expenses/expense.repository", () => ({ fetchExpensesForGroups }));
-vi.mock("@/services/settlements/payment.repository", () => ({ fetchPaymentsForGroups }));
+vi.mock("@/services/groups/group.service", () => ({ fetchGroupSummaries }));
+vi.mock("@/services/expenses/expense.repository", () => ({ fetchExpensePage }));
+vi.mock("@/services/settlements/payment.repository", () => ({ fetchPaymentPage }));
+vi.mock("@/utils/supabase", () => ({ supabase: {} }));
 
 const me = "11111111-1111-4111-8111-111111111111";
 const asha = "22222222-2222-4222-8222-222222222222";
@@ -49,32 +50,28 @@ describe("calculateDashboardTotals", () => {
 });
 
 describe("fetchDashboard", () => {
-  it("nets debts within a group, keeps groups apart and reads everything in one batch", async () => {
-    fetchUserGroups.mockResolvedValue([trip, home].map((id) => ({ group: { id, name: id === trip ? "Trip" : "Home" }, memberCount: 3 })));
-    fetchExpensesForGroups.mockResolvedValue([
+  it("adds up the group balances and merges the newest expenses and payments", async () => {
+    const summary = (id: string, name: string, balance: number) => ({ group: { id, name }, memberCount: 3, balance, lastActivityAt: "2026-01-06" });
+    fetchGroupSummaries.mockResolvedValue([summary(trip, "Trip", 300), summary(home, "Home", -500)]);
+    fetchExpensePage.mockResolvedValue({ nextCursor: null, items: [
       expense(trip, me, asha, 1000, "2026-01-05"),
       expense(trip, asha, me, 1000, "2026-01-04"),
       expense(home, ravi, me, 700, "2026-01-03"),
-    ]);
-    fetchPaymentsForGroups.mockResolvedValue([
+    ] });
+    fetchPaymentPage.mockResolvedValue({ nextCursor: null, items: [
       payment(home, me, ravi, 200, "confirmed", "2026-01-06"),
-      payment(home, me, ravi, 500, "pending", "2026-01-07"),
       payment(trip, asha, ravi, 50, "confirmed", "2026-01-02"),
-    ]);
+    ] });
 
     const dashboard = await fetchDashboard(me);
 
-    expect(dashboard).toMatchObject({ balance: -500, owe: 500, owed: 0 });
-    expect(dashboard.groups.map(({ balance, lastActivityAt }) => ({ balance, lastActivityAt }))).toEqual([
-      { balance: 0, lastActivityAt: "2026-01-05" },
-      { balance: -500, lastActivityAt: "2026-01-06" },
-    ]);
+    expect(dashboard).toMatchObject({ balance: -200, owe: 500, owed: 300 });
     // My payment reduces my debt, and a payment between two other people does not change my balance.
     expect(dashboard.activities.map(({ amount, groupName }) => [amount, groupName])).toEqual([
       [200, "Home"], [1000, "Trip"], [-1000, "Trip"], [-700, "Home"], [0, "Trip"],
     ]);
-    expect(fetchExpensesForGroups).toHaveBeenCalledTimes(1);
-    expect(fetchPaymentsForGroups).toHaveBeenCalledTimes(1);
+    expect(fetchExpensePage).toHaveBeenCalledWith([trip, home], { limit: 5 });
+    expect(fetchPaymentPage).toHaveBeenCalledWith([trip, home], { limit: 5, status: "confirmed" });
   });
 });
 
