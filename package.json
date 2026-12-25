@@ -10,14 +10,19 @@
     "build": "npm run build:packages && npm run build:backend",
     "build:backend": "npm run build --workspace=@chillar/backend",
     "build:packages": "npm run build --workspace=@chillar/shared && npm run build --workspace=@chillar/core && npm run build --workspace=@chillar/schemas",
-    "mobile": "npm run start --workspace=@chillar/mobile",
-    "android": "npm run android --workspace=@chillar/mobile",
+    "mobile": "npm run build:packages && npm run start --workspace=@chillar/mobile",
+    "android": "npm run build:packages && npm run android --workspace=@chillar/mobile",
     "backend": "npm run dev --workspace=@chillar/backend",
+    "test": "vitest run",
+    "test:db": "vitest run supabase/tests",
     "typecheck": "npm run typecheck --workspaces"
   },
   "type": "commonjs",
   "devDependencies": {
     "@types/node": "^26.6.6",
+    "@types/pg": "^8.23.1",
+    "embedded-postgres": "17.11.0-beta.19",
+    "pg": "^8.23.1",
     "supabase": "^3.0.0",
     "tsx": "^4.23.15",
     "typescript": "~6.0.3"
