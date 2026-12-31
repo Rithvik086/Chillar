@@ -12,9 +12,13 @@ import { EmptyState, ErrorState, LoadingState } from "@/shared/ui/States";
 export default function SettleUpScreen(): ReactElement {
   const { user } = useAuth();
   const router = useRouter();
-  const groupId = singleParam(
-    useLocalSearchParams<{ groupId?: string | string[] }>().groupId,
-  );
+  const params = useLocalSearchParams<{
+    groupId?: string | string[];
+    direction?: string | string[];
+    personId?: string | string[];
+  }>();
+  const groupId = singleParam(params.groupId);
+  const direction = singleParam(params.direction);
   const {
     data: group,
     error,
@@ -33,6 +37,12 @@ export default function SettleUpScreen(): ReactElement {
             groupId={groupId}
             group={group}
             userId={user.id}
+            direction={
+              direction === "paid" || direction === "received"
+                ? direction
+                : undefined
+            }
+            personId={singleParam(params.personId)}
             onDone={() => goBack(router)}
           />
         ) : (

@@ -1,31 +1,41 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState, type ReactElement } from "react";
 import { useAuth } from "@/auth/AuthProvider";
+import { BalancesTab } from "@/features/groups/components/BalancesTab";
+import { ExpensesTab } from "@/features/groups/components/ExpensesTab";
 import { GroupActionButtons } from "@/features/groups/components/GroupActionButtons";
-import {
-  GroupActivityList,
-  type ActivityFilter,
-} from "@/features/groups/components/GroupActivityList";
 import { GroupBalanceSummary } from "@/features/groups/components/GroupBalanceSummary";
-import { GroupMembers } from "@/features/groups/components/GroupMembers";
+import { PaymentsTab } from "@/features/groups/components/PaymentsTab";
 import { useGroupDetail } from "@/features/groups/hooks/useGroupDetail";
-import { buildGroupActivities } from "@/features/groups/utils/group-detail";
+import {
+  buildExpenseItems,
+  buildPaymentItems,
+  sortDebts,
+} from "@/features/groups/utils/group-detail";
 import { PendingPaymentList } from "@/features/payments/PendingPaymentList";
+import type { PaymentDirection } from "@/features/payments/settle-up";
 import { usePendingPayments } from "@/features/payments/usePendingPayments";
 import { goBack } from "@/shared/navigation/goBack";
 import { singleParam } from "@/shared/navigation/params";
-import { AppText } from "@/shared/ui/AppText";
 import { Button } from "@/shared/ui/Button";
 import { GroupLabel } from "@/shared/ui/GroupLabel";
-import { IconButton } from "@/shared/ui/IconButton";
 import { Screen } from "@/shared/ui/Screen";
 import { ScreenHeader } from "@/shared/ui/ScreenHeader";
+import { TextButton } from "@/shared/ui/Section";
 import {
   EmptyState,
   ErrorState,
   LoadingState,
   Notice,
 } from "@/shared/ui/States";
+import { Tabs } from "@/shared/ui/Tabs";
+
+const TABS = [
+  { value: "expenses", label: "Expenses" },
+  { value: "balances", label: "Balances" },
+  { value: "payments", label: "Payments" },
+] as const;
+type GroupTab = (typeof TABS)[number]["value"];
 
 export default function GroupDetailScreen(): ReactElement {
   const { user } = useAuth();
@@ -40,10 +50,10 @@ export default function GroupDetailScreen(): ReactElement {
     user?.id,
   );
   const pending = usePendingPayments(user?.id, refresh);
-  const [filter, setFilter] = useState<ActivityFilter>("all");
+  const [tab, setTab] = useState<GroupTab>("expenses");
   const back = () => goBack(router);
 
-  if (!data) {
+  if (!data || !user) {
     return (
       <Screen header={<ScreenHeader title="Group" onBack={back} />}>
         {isLoading ? (
@@ -59,24 +69,29 @@ export default function GroupDetailScreen(): ReactElement {
     );
   }
 
-  const { group, members } = data;
+  const { group, members, people } = data;
   const isArchived = group.archivedAt !== null;
+  const isAlone = members.length === 1;
   const canInvite =
     !isArchived &&
-    members.some(({ id, role }) => id === user?.id && role === "admin");
-  const isAlone = members.length === 1;
-  const isEmpty = data.expenses.length === 0 && data.payments.length === 0;
-  const invite = () =>
-    router.push({
-      pathname: "/(app)/groups/[groupId]/invite",
-      params: { groupId: group.id },
-    });
+    members.some(({ id, role }) => id === user.id && role === "admin");
+  const expenses = buildExpenseItems(data.expenses, user.id, people);
+  const isEmpty = expenses.length === 0 && data.payments.length === 0;
+  const { youOwe, owedToYou } = sortDebts(data.debts, user.id);
   const addExpense = () =>
     router.push({
       pathname: "/(app)/groups/[groupId]/add-expense",
       params: { groupId: group.id },
     });
-  const names = new Map(members.map(({ id, name }) => [id, name]));
+  const settleUp = (direction?: PaymentDirection, personId?: string) =>
+    router.push({
+      pathname: "/(app)/groups/[groupId]/settle",
+      params: {
+        groupId: group.id,
+        ...(direction && { direction }),
+        ...(personId && { personId }),
+      },
+    });
 
   return (
     <Screen
@@ -87,13 +102,15 @@ export default function GroupDetailScreen(): ReactElement {
           onBack={back}
           leading={<GroupLabel type={group.type} size={42} />}
           action={
-            canInvite ? (
-              <IconButton
-                icon="invite"
-                label="Invite people"
-                onPress={invite}
-              />
-            ) : undefined
+            <TextButton
+              label="Settings"
+              onPress={() =>
+                router.push({
+                  pathname: "/(app)/groups/[groupId]/settings",
+                  params: { groupId: group.id },
+                })
+              }
+            />
           }
         />
       }
@@ -111,9 +128,6 @@ export default function GroupDetailScreen(): ReactElement {
           This group is archived, so it can't be changed.
         </Notice>
       ) : null}
-      {group.description ? (
-        <AppText tone="muted">{group.description}</AppText>
-      ) : null}
       {isEmpty ? (
         <EmptyState
           picture="expenses"
@@ -125,7 +139,16 @@ export default function GroupDetailScreen(): ReactElement {
           }
         >
           {isAlone && canInvite ? (
-            <Button label="Invite people" icon="invite" onPress={invite} />
+            <Button
+              label="Invite people"
+              icon="invite"
+              onPress={() =>
+                router.push({
+                  pathname: "/(app)/groups/[groupId]/invite",
+                  params: { groupId: group.id },
+                })
+              }
+            />
           ) : null}
           {isArchived ? null : (
             <Button
@@ -139,44 +162,56 @@ export default function GroupDetailScreen(): ReactElement {
       ) : (
         <>
           <GroupBalanceSummary
-            totalExpensesPaise={data.totalExpensesPaise}
             balancePaise={data.userBalancePaise}
+            debts={data.userBalancePaise < 0 ? youOwe : owedToYou}
+            people={people}
+            userId={user.id}
+            onSeeAll={() => setTab("balances")}
           />
           {isArchived ? null : (
             <GroupActionButtons
               onAddExpense={addExpense}
-              onSettleUp={
-                isAlone
-                  ? undefined
-                  : () =>
-                      router.push({
-                        pathname: "/(app)/groups/[groupId]/settle",
-                        params: { groupId: group.id },
-                      })
-              }
+              onSettleUp={isAlone ? undefined : () => settleUp()}
             />
           )}
-          <PendingPaymentList state={pending} groupId={group.id} />
-        </>
-      )}
-      <GroupMembers members={members} userId={user?.id} />
-      {isEmpty ? null : (
-        <GroupActivityList
-          activities={buildGroupActivities(
-            data.expenses,
-            data.payments,
-            user?.id ?? "",
-            names,
+          <PendingPaymentList
+            state={pending}
+            groupId={group.id}
+            show="toConfirm"
+          />
+          <Tabs
+            label="Group details"
+            options={TABS}
+            value={tab}
+            onChange={setTab}
+          />
+          {tab === "expenses" ? (
+            <ExpensesTab
+              expenses={expenses}
+              onExpensePress={(expenseId) =>
+                router.push({
+                  pathname: "/(app)/groups/[groupId]/expenses/[expenseId]",
+                  params: { groupId: group.id, expenseId },
+                })
+              }
+            />
+          ) : tab === "balances" ? (
+            <BalancesTab
+              detail={data}
+              userId={user.id}
+              waiting={(pending.data?.waiting ?? []).filter(
+                (payment) => payment.group_id === group.id,
+              )}
+              onSettle={isArchived ? undefined : settleUp}
+            />
+          ) : (
+            <PaymentsTab
+              payments={buildPaymentItems(data.payments, user.id, people)}
+              pending={pending}
+              groupId={group.id}
+            />
           )}
-          filter={filter}
-          onFilterChange={setFilter}
-          onExpensePress={(expenseId) =>
-            router.push({
-              pathname: "/(app)/groups/[groupId]/expenses/[expenseId]",
-              params: { groupId: group.id, expenseId },
-            })
-          }
-        />
+        </>
       )}
     </Screen>
   );

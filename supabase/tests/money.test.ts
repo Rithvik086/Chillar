@@ -367,6 +367,100 @@ describe("answering payments", () => {
   });
 });
 
+describe("recording money received", () => {
+  it("counts at once, for whoever received it", async () => {
+    await act.createExpense(asha, group, { [asha]: 500 }, { [ravi]: 500 });
+    expect(await act.receive(asha, group, ravi, 300)).toMatchObject({
+      from_user_id: ravi,
+      to_user_id: asha,
+      created_by: asha,
+      status: "confirmed",
+      confirmed_at: expect.any(Date),
+    });
+    expect(await act.balances(admin, group)).toEqual({
+      [asha]: 200,
+      [ravi]: -200,
+    });
+  });
+
+  it("appears in the activity as one confirmed payment from the sender", async () => {
+    const { id } = await act.receive(asha, group, ravi, 300);
+    const events = await db.as(
+      ravi,
+      "SELECT event_type, entity_id, actor_name, subject_name FROM public.get_activity($1) LIMIT 1",
+      [group],
+    );
+    expect(events).toEqual([
+      {
+        event_type: "payment_confirmed",
+        entity_id: id,
+        actor_name: "Asha",
+        subject_name: "Ravi",
+      },
+    ]);
+    expect(
+      await act.count("public.activity_events WHERE entity_id = $1", [id]),
+    ).toBe(1);
+  });
+
+  it("is final", async () => {
+    const { id } = await act.receive(asha, group, ravi, 300);
+    for (const [person, answer] of [
+      [asha, "rejected"],
+      [ravi, "cancelled"],
+    ] as const)
+      await expect(act.resolve(person, id, answer)).rejects.toMatchObject(
+        refused("P0001", "payment_resolved"),
+      );
+  });
+
+  it("saves a retry once, and refuses the same request ID for anything else", async () => {
+    const requestId = randomUUID();
+    const saved = await Promise.all(
+      [1, 2, 3].map(() => act.receive(asha, group, ravi, 300, requestId)),
+    );
+    expect(new Set(saved.map(({ id }) => id)).size).toBe(1);
+    const reused = refused("22023", "request_reused");
+    await expect(
+      act.receive(asha, group, ravi, 301, requestId),
+    ).rejects.toMatchObject(reused);
+    await expect(
+      act.receive(asha, group, admin, 300, requestId),
+    ).rejects.toMatchObject(reused);
+    await expect(
+      act.pay(asha, group, ravi, 300, requestId),
+    ).rejects.toMatchObject(reused);
+    expect(await act.balances(admin, group)).toEqual({
+      [ravi]: 300,
+      [asha]: -300,
+    });
+  });
+
+  it("needs two different current members and a real amount", async () => {
+    const stranger = refused("23514", "sender_not_member");
+    await expect(act.receive(asha, group, outsider, 300)).rejects.toMatchObject(
+      stranger,
+    );
+    await expect(act.receive(asha, group, asha, 300)).rejects.toMatchObject(
+      stranger,
+    );
+    await expect(act.receive(outsider, group, asha, 300)).rejects.toMatchObject(
+      refused("42501", "not_member"),
+    );
+    await expect(act.receive(null, group, asha, 300)).rejects.toMatchObject(
+      DENIED,
+    );
+    for (const amount of [0, -5])
+      await expect(
+        act.receive(asha, group, ravi, amount),
+      ).rejects.toMatchObject({ code: "23514" });
+    await act.archive(admin, group);
+    await expect(act.receive(asha, group, ravi, 300)).rejects.toMatchObject(
+      refused("P0001", "group_archived"),
+    );
+  });
+});
+
 describe("balances", () => {
   let state = 20261226;
   const random = (max: number) => {

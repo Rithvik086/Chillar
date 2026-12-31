@@ -18,16 +18,16 @@ export default function OAuthCallbackScreen(): ReactElement {
 
   useEffect(() => {
     const callbackUrl = buildCallbackUrl(params);
-    exchangeOAuthCallback(callbackUrl)
-      .then(() => router.replace("/(app)"))
-      .catch((error: unknown) => {
-        setErrorMessage(
-          error instanceof Error
-            ? error.message
-            : "Google sign-in could not be completed.",
-        );
-      });
-  }, [params.code, params.error, params.error_description, router]);
+    // AuthGate opens the app as soon as there is a session. Navigating here as well could close an
+    // invitation that has just been opened.
+    exchangeOAuthCallback(callbackUrl).catch((error: unknown) => {
+      setErrorMessage(
+        error instanceof Error
+          ? error.message
+          : "Google sign-in could not be completed.",
+      );
+    });
+  }, [params.code, params.error, params.error_description]);
 
   return (
     <SafeAreaView style={styles.container}>

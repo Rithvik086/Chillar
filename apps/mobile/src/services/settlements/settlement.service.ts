@@ -12,9 +12,8 @@ export const PAYMENT_METHODS = ["upi", "cash", "bank", "other"] as const;
 export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
 export const PAYMENT_NOTE_MAX_LENGTH = 500;
 
-export interface CreateSettlementInput {
+interface PaymentDetails {
   groupId: string;
-  toUserId: string;
   /** May be more than the sender owes. The excess becomes a balance in the other direction. */
   amountPaise: number;
   /** From newRequestId(), made once when the form opens and reused for every retry. */
@@ -23,10 +22,18 @@ export interface CreateSettlementInput {
   note?: string | null;
 }
 
+export interface CreateSettlementInput extends PaymentDetails {
+  toUserId: string;
+}
+
+export interface ReceivedPaymentInput extends PaymentDetails {
+  fromUserId: string;
+}
+
 export type SettlementField = "amount" | "method" | "note";
 
 export function validateSettlementInput(
-  input: Pick<CreateSettlementInput, "amountPaise" | "method" | "note">,
+  input: Pick<PaymentDetails, "amountPaise" | "method" | "note">,
 ): FieldErrors<SettlementField> {
   const errors: FieldErrors<SettlementField> = {};
   if (!Number.isSafeInteger(input.amountPaise) || input.amountPaise <= 0)
@@ -48,24 +55,50 @@ export function recordSettlement(
   input: CreateSettlementInput,
 ): Promise<PaymentRow> {
   return serviceCall("payment", async () => {
-    assertValidUuid(input.groupId, "group ID");
     assertValidUuid(input.toUserId, "recipient");
-    assertValidUuid(input.clientRequestId, "client request ID");
-    const errors = validateSettlementInput(input);
-    if (Object.keys(errors).length > 0) throw invalidFields(errors);
     const { data, error } = await supabase
       .rpc("record_payment", {
-        p_group_id: input.groupId,
         p_to_user_id: input.toUserId,
-        p_amount_paise: input.amountPaise,
-        p_client_request_id: input.clientRequestId,
-        p_method: input.method ?? "other",
-        p_note: input.note?.trim() || undefined,
+        ...toArguments(input),
       })
       .single();
     if (error) throw error;
     return data;
   });
+}
+
+/**
+ * Records money the signed-in user received. It counts towards both balances at once, because the
+ * recipient is the one who confirms payments, and it cannot be undone.
+ */
+export function recordReceivedPayment(
+  input: ReceivedPaymentInput,
+): Promise<PaymentRow> {
+  return serviceCall("payment", async () => {
+    assertValidUuid(input.fromUserId, "sender");
+    const { data, error } = await supabase
+      .rpc("record_received_payment", {
+        p_from_user_id: input.fromUserId,
+        ...toArguments(input),
+      })
+      .single();
+    if (error) throw error;
+    return data;
+  });
+}
+
+function toArguments(input: PaymentDetails) {
+  assertValidUuid(input.groupId, "group ID");
+  assertValidUuid(input.clientRequestId, "client request ID");
+  const errors = validateSettlementInput(input);
+  if (Object.keys(errors).length > 0) throw invalidFields(errors);
+  return {
+    p_group_id: input.groupId,
+    p_amount_paise: input.amountPaise,
+    p_client_request_id: input.clientRequestId,
+    p_method: input.method ?? "other",
+    p_note: input.note?.trim() || undefined,
+  };
 }
 
 /** Recipient only. The payment now counts towards both balances, so reload them. Safe to retry. */

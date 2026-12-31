@@ -15,30 +15,33 @@ import type { PendingPaymentsState } from "./usePendingPayments";
 export function PendingPaymentList({
   state,
   groupId,
+  show = "all",
 }: {
   state: PendingPaymentsState;
   groupId?: string;
+  show?: "all" | "toConfirm" | "waiting";
 }): ReactElement | null {
   const inGroup = (payment: PendingPayment): boolean =>
     groupId === undefined || payment.group_id === groupId;
-  const toConfirm = state.data?.toConfirm.filter(inGroup) ?? [];
-  const waiting = state.data?.waiting.filter(inGroup) ?? [];
-  if (
-    toConfirm.length === 0 &&
-    waiting.length === 0 &&
-    !state.answerError &&
-    !state.loadError
-  )
-    return null;
+  const toConfirm =
+    show === "waiting" ? [] : (state.data?.toConfirm.filter(inGroup) ?? []);
+  const waiting =
+    show === "toConfirm" ? [] : (state.data?.waiting.filter(inGroup) ?? []);
+  // When the two kinds are shown apart, the list above the tabs reports the errors of both.
+  const error =
+    show === "waiting" ? null : (state.answerError ?? state.loadError);
+  if (toConfirm.length === 0 && waiting.length === 0 && !error) return null;
   return (
     <Section
       title={
-        toConfirm.length > 0 ? "Did you get paid?" : "Waiting for confirmation"
+        toConfirm.length > 0
+          ? "Did you get paid?"
+          : waiting.length > 0
+            ? "Waiting for confirmation"
+            : "Payments"
       }
     >
-      {state.answerError || state.loadError ? (
-        <Notice tone="problem">{state.answerError ?? state.loadError}</Notice>
-      ) : null}
+      {error ? <Notice tone="problem">{error}</Notice> : null}
       {toConfirm.map((payment) => (
         <PaymentCard
           key={payment.id}

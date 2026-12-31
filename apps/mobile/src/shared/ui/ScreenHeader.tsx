@@ -32,7 +32,7 @@ export function ScreenHeader({
           </AppText>
         ) : null}
       </View>
-      {action}
+      {action ? <View>{action}</View> : null}
     </View>
   );
 }

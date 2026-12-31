@@ -5,10 +5,24 @@ export function formatRupees(paise: number, withSign = false): string {
 }
 
 export function formatDate(value: string): string {
-  // Joined by a no-break space, so a narrow column never splits the day from the month.
-  return new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short" })
-    .format(new Date(value))
-    .replace(" ", "\u00a0");
+  const date = new Date(value);
+  const isThisYear = date.getFullYear() === new Date().getFullYear();
+  // Joined by no-break spaces, so a narrow column never splits the day from the month.
+  return new Intl.DateTimeFormat("en-IN", {
+    day: "numeric",
+    month: "short",
+    year: isThisYear ? undefined : "numeric",
+  })
+    .format(date)
+    .replace(/ /g, "\u00a0");
+}
+
+/** Such as "December 2026". */
+export function formatMonth(value: string): string {
+  return new Intl.DateTimeFormat("en-IN", {
+    month: "long",
+    year: "numeric",
+  }).format(new Date(value));
 }
 
 export function initials(name: string): string {
@@ -33,9 +47,9 @@ export function impactLabel(
   kind: "expense" | "payment",
   paise: number,
 ): string {
-  if (paise === 0) return "Not your share";
+  if (paise === 0) return "No change";
   if (kind === "payment") return paise > 0 ? "You paid" : "You received";
-  return paise > 0 ? "You lent" : "You owe";
+  return paise > 0 ? "You lent" : "You borrowed";
 }
 
 export function balanceTone(paise: number): "positive" | "negative" | "muted" {

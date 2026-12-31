@@ -1,3 +1,4 @@
+import type { UnconfirmedPayment } from "@/features/payments/settle-up";
 import { fetchGroupBalances } from "@/services/balances/balance.service";
 import type { GroupMember } from "@/services/groups/group.types";
 import { fetchGroupMembers } from "@/services/groups/membership.service";
@@ -22,11 +23,11 @@ export function useGroupMembers(
 export interface GroupDebts {
   members: GroupMember[];
   balances: GroupBalanceResult["balances"];
-  /** Payments the user recorded in this group that are not confirmed yet. */
-  waiting: { toUserId: string; amount: number }[];
+  /** Payments to and from the user in this group that are not confirmed yet. */
+  unconfirmed: UnconfirmedPayment[];
 }
 
-/** Who is in the group, what everyone's balance is, and what the user has already paid. */
+/** Who is in the group, what everyone's balance is, and which payments are not confirmed. */
 export function useGroupDebts(
   groupId: string | undefined,
   userId: string | undefined,
@@ -34,17 +35,20 @@ export function useGroupDebts(
   return useFocusedResource(
     groupId && userId ? `${userId}:${groupId}` : undefined,
     async () => {
-      const [members, { balances }, { waiting }] = await Promise.all([
-        fetchGroupMembers(groupId!),
-        fetchGroupBalances(groupId!),
-        fetchPendingPayments(),
-      ]);
+      const [members, { balances }, { toConfirm, waiting }] = await Promise.all(
+        [
+          fetchGroupMembers(groupId!),
+          fetchGroupBalances(groupId!),
+          fetchPendingPayments(),
+        ],
+      );
       return {
         members,
         balances,
-        waiting: waiting
+        unconfirmed: [...toConfirm, ...waiting]
           .filter((payment) => payment.group_id === groupId)
           .map((payment) => ({
+            fromUserId: payment.from_user_id,
             toUserId: payment.to_user_id,
             amount: payment.amount_paise,
           })),

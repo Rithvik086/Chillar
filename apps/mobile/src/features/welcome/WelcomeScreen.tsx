@@ -1,5 +1,5 @@
 import { StatusBar } from "expo-status-bar";
-import type { ReactElement } from "react";
+import { useEffect, useState, type ReactElement } from "react";
 import {
   Image,
   ScrollView,
@@ -9,6 +9,7 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useAuth } from "@/auth/AuthProvider";
+import { readPendingInvite } from "@/features/invites/pending-invite";
 import { colors, space, WIDE_SCREEN } from "@/shared/theme";
 import { AppText } from "@/shared/ui/AppText";
 import { Button } from "@/shared/ui/Button";
@@ -18,6 +19,10 @@ import { HeroArtwork } from "./HeroArtwork";
 
 export function WelcomeScreen(): ReactElement {
   const { errorMessage, isSigningIn, signInWithGoogle } = useAuth();
+  const [isInvited, setIsInvited] = useState(false);
+  useEffect(() => {
+    void readPendingInvite().then((token) => setIsInvited(token !== null));
+  }, []);
   const { width } = useWindowDimensions();
   const isWide = width >= WIDE_SCREEN;
   const headline = isWide
@@ -45,6 +50,11 @@ export function WelcomeScreen(): ReactElement {
           Split trips, rent and dinners with friends. See who owes what, and
           settle up.
         </AppText>
+        {isInvited ? (
+          <AppText variant="strong" accessibilityLiveRegion="polite">
+            You've been invited to a group. Sign in to join it.
+          </AppText>
+        ) : null}
         <Button
           printed
           label={isSigningIn ? "Opening Google..." : "Continue with Google"}

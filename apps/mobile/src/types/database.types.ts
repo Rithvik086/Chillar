@@ -759,6 +759,38 @@ export type Database = {
           isSetofReturn: false;
         };
       };
+      record_received_payment: {
+        Args: {
+          p_amount_paise: number;
+          p_client_request_id: string;
+          p_from_user_id: string;
+          p_group_id: string;
+          p_method?: string;
+          p_note?: string;
+        };
+        Returns: {
+          amount_paise: number;
+          client_request_id: string | null;
+          confirmed_at: string | null;
+          created_at: string;
+          created_by: string;
+          currency: string;
+          from_user_id: string;
+          group_id: string;
+          id: string;
+          method: string;
+          note: string | null;
+          status: string;
+          to_user_id: string;
+          updated_at: string;
+        };
+        SetofOptions: {
+          from: "*";
+          to: "payments";
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
+      };
       remove_group_member: {
         Args: {
           p_group_id: string;

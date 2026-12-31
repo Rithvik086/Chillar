@@ -5,10 +5,11 @@ import {
 } from "@chillar/core";
 import type {
   ExpenseMutationInput,
+  ExpenseReadModel,
   ExpenseSplitType,
 } from "@/services/expenses/expense.types";
 import { formatRupees } from "@/shared/format";
-import { parseRupees } from "@/shared/parseRupees";
+import { parseRupees, rupeesText } from "@/shared/parseRupees";
 
 type TextByUser = Readonly<Record<string, string>>;
 
@@ -45,6 +46,60 @@ export function newExpenseForm(
       shares: Object.fromEntries(memberIds.map((id) => [id, "1"])),
     },
   };
+}
+
+/** Fills the form from a saved expense, the way it was entered. */
+export function expenseFormFrom(
+  { core, description, notes, split }: ExpenseReadModel,
+  memberIds: readonly string[],
+): ExpenseForm {
+  const blank = newExpenseForm(memberIds, core.payers[0].userId);
+  const form: ExpenseForm = {
+    ...blank,
+    amount: rupeesText(core.totalAmount),
+    description,
+    notes: notes ?? "",
+    singlePayer: core.payers.length === 1 ? core.payers[0].userId : null,
+    paid: Object.fromEntries(
+      core.payers.map(({ userId, amountPaid }) => [
+        userId,
+        rupeesText(amountPaid),
+      ]),
+    ),
+    splitType: split.type,
+  };
+  const typed = (entries: [string, string][]): ExpenseForm => ({
+    ...form,
+    shares: { ...blank.shares, [split.type]: Object.fromEntries(entries) },
+  });
+  switch (split.type) {
+    case "equal":
+      return {
+        ...form,
+        sharing: split.participants.map(({ userId }) => userId),
+      };
+    case "exact":
+      return typed(
+        split.participants.map(({ userId, amount }) => [
+          userId,
+          rupeesText(amount),
+        ]),
+      );
+    case "percentage":
+      return typed(
+        split.participants.map(({ userId, percentage }) => [
+          userId,
+          String(percentage),
+        ]),
+      );
+    case "shares":
+      return typed(
+        split.participants.map(({ userId, shares }) => [
+          userId,
+          String(shares),
+        ]),
+      );
+  }
 }
 
 /** People whose field is empty or zero are left out of the expense. */

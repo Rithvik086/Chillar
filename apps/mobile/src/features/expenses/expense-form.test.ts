@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
+import type { ExpenseReadModel } from "@/services/expenses/expense.types";
 import { validateExpenseInput } from "@/services/expenses/expense.validation";
 import { parseRupees, rupeesText } from "@/shared/parseRupees";
 import {
+  expenseFormFrom,
   newExpenseForm,
   previewShares,
   splitRemainder,
@@ -123,5 +125,70 @@ describe("expense form", () => {
     expect(errorsOf({ sharing: [] })).toEqual({
       split: "Choose who shares this expense.",
     });
+  });
+});
+
+describe("editing an expense", () => {
+  const saved = (
+    split: ExpenseReadModel["split"],
+    payers = [{ userId: alice, amountPaid: 10_000 }],
+  ) =>
+    ({
+      description: "Chai",
+      notes: null,
+      split,
+      core: { totalAmount: 10_000, payers },
+    }) as unknown as ExpenseReadModel;
+  const reopened = (expense: ExpenseReadModel) =>
+    toExpenseInput(expenseFormFrom(expense, members), members);
+
+  it.each<ExpenseReadModel["split"]>([
+    { type: "equal", participants: [{ userId: alice }, { userId: charlie }] },
+    {
+      type: "exact",
+      participants: [
+        { userId: bob, amount: 3_350 },
+        { userId: charlie, amount: 6_650 },
+      ],
+    },
+    {
+      type: "percentage",
+      participants: [
+        { userId: alice, percentage: "33.33" },
+        { userId: bob, percentage: "66.67" },
+      ],
+    },
+    {
+      type: "shares",
+      participants: [
+        { userId: alice, shares: 2 },
+        { userId: charlie, shares: 1 },
+      ],
+    },
+  ])("keeps a split of type $type as it was entered", (split) => {
+    const input = reopened(saved(split));
+    expect(input).toEqual({
+      description: "Chai",
+      amountPaise: 10_000,
+      payers: [{ userId: alice, amount: 10_000 }],
+      split,
+      notes: "",
+    });
+    expect(validateExpenseInput(input)).toEqual({});
+  });
+
+  it("keeps several payers", () => {
+    const payers = [
+      { userId: alice, amountPaid: 2_500 },
+      { userId: bob, amountPaid: 7_500 },
+    ];
+    expect(
+      reopened(
+        saved({ type: "equal", participants: [{ userId: bob }] }, payers),
+      ).payers,
+    ).toEqual([
+      { userId: alice, amount: 2_500 },
+      { userId: bob, amount: 7_500 },
+    ]);
   });
 });

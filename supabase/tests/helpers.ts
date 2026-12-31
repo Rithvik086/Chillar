@@ -107,6 +107,20 @@ export function actions(db: TestDatabase) {
         amount,
         requestId,
       ]),
+    /** Records money that `as` received from someone. */
+    receive: (
+      as: string | null,
+      groupId: string,
+      from: string,
+      amount: number,
+      requestId: string = randomUUID(),
+    ) =>
+      one(as, "SELECT * FROM public.record_received_payment($1, $2, $3, $4)", [
+        groupId,
+        from,
+        amount,
+        requestId,
+      ]),
     resolve: (as: string | null, paymentId: string, status: string) =>
       one(as, "SELECT * FROM public.resolve_payment($1, $2)", [
         paymentId,

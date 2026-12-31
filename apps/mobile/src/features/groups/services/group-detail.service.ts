@@ -11,9 +11,9 @@ export async function fetchGroupDetail(
   groupId: string,
   userId: string,
 ): Promise<GroupDetail> {
-  const [group, members, expenses, payments] = await Promise.all([
+  const [group, everyone, expenses, payments] = await Promise.all([
     fetchGroup(groupId),
-    fetchGroupMembers(groupId),
+    fetchGroupMembers(groupId, { includeFormer: true }),
     fetchGroupExpenses(groupId, { includeVoided: true }),
     fetchGroupPayments(groupId),
   ]);
@@ -23,20 +23,29 @@ export async function fetchGroupDetail(
       "This group could not be found or accessed.",
     );
 
-  const { balances } = computeGroupBalances(groupId, expenses, payments);
+  const { balances, debts } = computeGroupBalances(groupId, expenses, payments);
   const balanceByUserId = new Map(
     balances.map((entry) => [entry.userId, entry.balance]),
   );
 
   return {
     group,
-    members: members.map(({ userId: id, name, avatarUrl, role }) => ({
-      id,
-      name,
-      avatarUrl,
-      role,
-      balance: balanceByUserId.get(id) ?? 0,
-    })),
+    members: everyone
+      .filter(({ status }) => status === "active")
+      .map(({ userId: id, name, avatarUrl, role }) => ({
+        id,
+        name,
+        avatarUrl,
+        role,
+        balance: balanceByUserId.get(id) ?? 0,
+      })),
+    people: new Map(
+      everyone.map(({ userId: id, name, avatarUrl }) => [
+        id,
+        { name, avatarUrl },
+      ]),
+    ),
+    debts,
     expenses,
     payments,
     totalExpensesPaise: expenses

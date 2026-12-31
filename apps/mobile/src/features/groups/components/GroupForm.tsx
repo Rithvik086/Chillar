@@ -1,8 +1,9 @@
 import { StyleSheet, View } from "react-native";
 import { useState, type ReactElement } from "react";
 import { GroupTypeSelector } from "@/features/groups/components/GroupTypeSelector";
-import { createGroup } from "@/services/groups/group.mutations";
+import { createGroup, updateGroup } from "@/services/groups/group.mutations";
 import type {
+  Group,
   GroupDetailsInput,
   GroupType,
 } from "@/services/groups/group.types";
@@ -14,22 +15,26 @@ import { Button } from "@/shared/ui/Button";
 import { Notice } from "@/shared/ui/States";
 import { TextField } from "@/shared/ui/TextField";
 
-export function CreateGroupForm({
+/** Creates a group, or changes one that exists. */
+export function GroupForm({
+  group,
   onSuccess,
   onCancel,
 }: {
+  /** The group to change. */
+  group?: Group;
   onSuccess: (groupId: string) => void;
   onCancel: () => void;
 }): ReactElement {
-  const [name, setName] = useState("");
-  const [description, setDescription] = useState("");
-  const [type, setType] = useState<GroupType>("friends");
+  const [name, setName] = useState(group?.name ?? "");
+  const [description, setDescription] = useState(group?.description ?? "");
+  const [type, setType] = useState<GroupType>(group?.type ?? "friends");
   const [validationErrors, setValidationErrors] = useState<{
     name?: string;
     description?: string;
   }>({});
   const { submit, isSubmitting, error } = useSubmit(
-    "Unable to create the group.",
+    group ? "Unable to save the changes." : "Unable to create the group.",
   );
 
   async function handleSubmit(): Promise<void> {
@@ -37,9 +42,11 @@ export function CreateGroupForm({
     const errors = validateGroupInput(input);
     setValidationErrors(errors);
     if (Object.keys(errors).length > 0) return;
-    const result = await submit((clientRequestId) =>
-      createGroup({ ...input, clientRequestId }),
-    );
+    const result = await submit(async (clientRequestId) => {
+      if (!group) return createGroup({ ...input, clientRequestId });
+      await updateGroup({ ...input, groupId: group.id });
+      return { groupId: group.id };
+    });
     if (result) onSuccess(result.groupId);
   }
 
@@ -87,7 +94,15 @@ export function CreateGroupForm({
           style={styles.action}
         />
         <Button
-          label={isSubmitting ? "Creating..." : "Create group"}
+          label={
+            group
+              ? isSubmitting
+                ? "Saving..."
+                : "Save changes"
+              : isSubmitting
+                ? "Creating..."
+                : "Create group"
+          }
           busy={isSubmitting}
           onPress={() => void handleSubmit()}
           style={styles.action}

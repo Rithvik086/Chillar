@@ -4,40 +4,55 @@ import {
   type Balances,
 } from "@chillar/core";
 
+/** Whether the user paid someone, or someone paid the user. */
+export type PaymentDirection = "paid" | "received";
+
+export interface UnconfirmedPayment {
+  fromUserId: string;
+  toUserId: string;
+  amount: number;
+}
+
 export interface SettleUpPosition {
-  /** What to pay whom to settle up, by user ID. */
+  /** What to pay whom, or to get from whom, to settle up. By the other person's ID. */
   suggested: ReadonlyMap<string, number>;
-  /** The most the user can pay this person before it becomes an advance. */
-  owedTo: (userId: string) => number;
+  /** The most that can change hands with this person before it becomes an advance. */
+  owedWith: (userId: string) => number;
 }
 
 /**
- * What the user still has to pay. Payments they recorded that are not confirmed yet count as paid,
- * so that nobody is asked to pay the same debt twice.
+ * What is still to be paid between the user and the others. Payments in the same direction that are
+ * not confirmed yet count as paid, so that nobody settles the same debt twice.
  */
 export function settleUpPosition(
   balances: Balances,
-  waiting: readonly { toUserId: string; amount: number }[],
+  unconfirmed: readonly UnconfirmedPayment[],
   userId: string,
+  direction: PaymentDirection,
 ): SettleUpPosition {
+  const [mine, theirs] =
+    direction === "paid"
+      ? (["fromUserId", "toUserId"] as const)
+      : (["toUserId", "fromUserId"] as const);
   const expected = applyConfirmedSettlements(
     balances,
-    waiting.map(({ toUserId, amount }) => ({
-      fromUserId: userId,
-      toUserId,
-      amount,
-      status: "confirmed" as const,
-    })),
+    unconfirmed
+      .filter((payment) => payment[mine] === userId)
+      .map((payment) => ({ ...payment, status: "confirmed" as const })),
   );
   const balanceOf = (id: string): number =>
     expected.find((entry) => entry.userId === id)?.balance ?? 0;
   return {
     suggested: new Map(
       simplifyDebts(expected)
-        .filter(({ fromUserId }) => fromUserId === userId)
-        .map(({ toUserId, amount }) => [toUserId, amount]),
+        .filter((debt) => debt[mine] === userId)
+        .map((debt) => [debt[theirs], debt.amount]),
     ),
-    owedTo: (id) => Math.max(0, Math.min(-balanceOf(userId), balanceOf(id))),
+    owedWith: (id) => {
+      const [sender, recipient] =
+        direction === "paid" ? [userId, id] : [id, userId];
+      return Math.max(0, Math.min(-balanceOf(sender), balanceOf(recipient)));
+    },
   };
 }
 

@@ -3,9 +3,13 @@ import { Pressable, StyleSheet, View } from "react-native";
 import type { FieldErrors } from "@/services/errors";
 import { BillPicker } from "@/features/bills/BillPicker";
 import { uploadBills } from "@/services/bills/bill.service";
-import { createExpense } from "@/services/expenses/expense.mutations";
+import {
+  createExpense,
+  updateExpense,
+} from "@/services/expenses/expense.mutations";
 import type {
   ExpenseField,
+  ExpenseReadModel,
   ExpenseSplitType,
 } from "@/services/expenses/expense.types";
 import {
@@ -26,6 +30,7 @@ import { Section } from "@/shared/ui/Section";
 import { Notice } from "@/shared/ui/States";
 import { TextField } from "@/shared/ui/TextField";
 import {
+  expenseFormFrom,
   newExpenseForm,
   previewShares,
   remainderLabel,
@@ -47,19 +52,31 @@ const SHARE_FIELDS = {
   shares: { label: "number of shares", prefix: "×", keyboard: "number-pad" },
 } as const;
 
-export function AddExpenseForm({
+/** Adds an expense, or changes one that is already saved. */
+export function ExpenseEditor({
   groupId,
   members,
   userId,
+  expense,
   onSaved,
 }: {
   groupId: string;
+  /** Current members, and anyone who has left but is part of the expense. */
   members: readonly GroupMember[];
   userId: string;
+  /** The expense to change. */
+  expense?: ExpenseReadModel;
   onSaved: (expenseId: string, billsFailed: boolean) => void;
 }): ReactElement {
   const memberIds = members.map((member) => member.userId);
-  const [form, setForm] = useState(() => newExpenseForm(memberIds, userId));
+  // The version the form was filled from. It must not follow a reload, or saving could silently
+  // replace what someone else changed in the meantime.
+  const [original] = useState(expense);
+  const [form, setForm] = useState(() =>
+    original
+      ? expenseFormFrom(original, memberIds)
+      : newExpenseForm(memberIds, userId),
+  );
   const [errors, setErrors] = useState<FieldErrors<ExpenseField>>({});
   const [bills, setBills] = useState<string[]>([]);
   const { submit, isSubmitting, error } = useSubmit(
@@ -69,7 +86,11 @@ export function AddExpenseForm({
   const input = toExpenseInput(form, memberIds);
   const preview = previewShares(input);
   const nameOf = (member: GroupMember): string =>
-    member.userId === userId ? "You" : member.name;
+    member.userId === userId
+      ? "You"
+      : member.status === "active"
+        ? member.name
+        : `${member.name} (left)`;
 
   function update(
     changes: Partial<ExpenseForm>,
@@ -87,6 +108,14 @@ export function AddExpenseForm({
     setErrors(problems);
     if (Object.keys(problems).length > 0) return;
     const saved = await submit(async (clientRequestId) => {
+      if (original) {
+        const { id } = await updateExpense({
+          ...input,
+          expenseId: original.id,
+          expectedUpdatedAt: original.updatedAt,
+        });
+        return { id, billsFailed: false };
+      }
       const { id } = await createExpense({
         ...input,
         groupId,
@@ -120,7 +149,7 @@ export function AddExpenseForm({
         label="Amount"
         large
         prefix="₹"
-        autoFocus
+        autoFocus={!original}
         value={form.amount}
         keyboardType="decimal-pad"
         placeholder="0"
@@ -289,19 +318,27 @@ export function AddExpenseForm({
         onChangeText={(notes) => update({ notes }, "notes")}
         error={errors.notes}
       />
-      <Section title="Bill photos">
-        <BillPicker
-          photos={bills}
-          disabled={isSubmitting}
-          onChange={setBills}
-        />
-      </Section>
+      {original ? null : (
+        <Section title="Bill photos">
+          <BillPicker
+            photos={bills}
+            disabled={isSubmitting}
+            onChange={setBills}
+          />
+        </Section>
+      )}
       {error ? <Notice tone="problem">{error}</Notice> : null}
       {Object.values(errors).some(Boolean) ? (
         <Notice tone="problem">Check the fields marked above.</Notice>
       ) : null}
       <Button
-        label={isSubmitting ? "Saving..." : "Save expense"}
+        label={
+          isSubmitting
+            ? "Saving..."
+            : original
+              ? "Save changes"
+              : "Save expense"
+        }
         busy={isSubmitting}
         onPress={() => void save()}
       />

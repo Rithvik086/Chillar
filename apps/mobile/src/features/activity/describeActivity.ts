@@ -54,7 +54,7 @@ export function describeActivity(
     case "expense_updated":
       return { icon: "activity", title: `${actor} changed ${expense}` };
     case "expense_voided":
-      return { icon: "void", title: `${actor} voided ${expense}` };
+      return { icon: "void", title: `${actor} deleted ${expense}` };
     case "payment_recorded":
       return {
         icon: "payment",

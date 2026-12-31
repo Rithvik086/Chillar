@@ -1,7 +1,7 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import type { ReactElement } from "react";
 import { useAuth } from "@/auth/AuthProvider";
-import { AddExpenseForm } from "@/features/expenses/AddExpenseForm";
+import { ExpenseEditor } from "@/features/expenses/ExpenseEditor";
 import { useGroupMembers } from "@/features/groups/hooks/useGroupMembers";
 import { goBack } from "@/shared/navigation/goBack";
 import { singleParam } from "@/shared/navigation/params";
@@ -30,7 +30,7 @@ export default function AddExpenseScreen(): ReactElement {
       {isLoading ? <LoadingState label="Loading members" /> : null}
       {error ? <ErrorState message={error} onRetry={refresh} /> : null}
       {members && groupId && user ? (
-        <AddExpenseForm
+        <ExpenseEditor
           groupId={groupId}
           members={members}
           userId={user.id}

@@ -1,6 +1,6 @@
 import { useRouter } from "expo-router";
 import type { ReactElement } from "react";
-import { CreateGroupForm } from "@/features/groups/components/CreateGroupForm";
+import { GroupForm } from "@/features/groups/components/GroupForm";
 import { goBack } from "@/shared/navigation/goBack";
 import { Screen } from "@/shared/ui/Screen";
 import { ScreenHeader } from "@/shared/ui/ScreenHeader";
@@ -13,7 +13,7 @@ export default function CreateGroupScreen(): ReactElement {
         <ScreenHeader title="Create a group" onBack={() => goBack(router)} />
       }
     >
-      <CreateGroupForm
+      <GroupForm
         onCancel={() => goBack(router)}
         onSuccess={(groupId) =>
           router.replace({

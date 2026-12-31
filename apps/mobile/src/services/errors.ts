@@ -45,11 +45,15 @@ const REASONS = {
     "invalid_data",
     "Choose another current member of the group.",
   ],
+  sender_not_member: [
+    "invalid_data",
+    "Choose another current member of the group.",
+  ],
   former_member: [
     "conflict",
     "Someone on this expense has left the group, so the amounts they paid or owed can't change.",
   ],
-  already_voided: ["conflict", "This expense has already been voided."],
+  already_voided: ["conflict", "This expense has already been deleted."],
   edited_elsewhere: [
     "conflict",
     "This expense was changed after you opened it. Reload it and try again.",

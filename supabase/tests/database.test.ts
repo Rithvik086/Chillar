@@ -464,6 +464,7 @@ describe("internal functions", () => {
       "is_group_admin",
       "leave_group",
       "record_payment",
+      "record_received_payment",
       "remove_group_member",
       "resolve_payment",
       "revoke_group_invite",

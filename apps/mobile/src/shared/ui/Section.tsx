@@ -27,14 +27,18 @@ export function Section({
 
 export function TextButton({
   label,
+  accessibilityLabel,
   onPress,
 }: {
   label: string;
+  /** When the visible label needs its surroundings to make sense. */
+  accessibilityLabel?: string;
   onPress: () => void;
 }): ReactElement {
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
       onPress={onPress}
       hitSlop={{ left: 8, right: 8 }}
       style={({ pressed }) => [styles.link, pressed && styles.pressed]}

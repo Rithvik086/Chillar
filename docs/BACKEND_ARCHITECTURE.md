@@ -69,6 +69,7 @@ The rules marked * were decided by the product owner on 25 December 2026. The ot
 | Invitation expiry            | 7 days by default, 30 at most. Links from someone who stops being an admin are revoked                                                                                   |
 | Removed people               | Need an invitation created after their removal                                                                                                                           |
 | Cancelling a payment *       | The sender can, until the recipient answers                                                                                                                              |
+| Recording money received     | The recipient can record it, and it is confirmed at once, because it only lowers what they are owed.                                                                     |
 | Overpaying *                 | Allowed after a warning, also when nothing is owed. The excess is an advance: a balance in the other direction, which later expenses use up. Decided on 31 December 2026 |
 | Bill photos *                | Up to three per expense, for the group only. Deleted once every balance is zero, no payment is pending, and something was paid, added or voided since the photo          |
 | Archiving *                  | Admins only, once everyone is settled. The group becomes read-only, and this can be undone. People can still leave                                                       |
@@ -77,7 +78,7 @@ The rules marked * were decided by the product owner on 25 December 2026. The ot
 
 ## Security model
 
-- **Identity** comes from `auth.uid()`, never from an argument. The sender of a payment is always the caller.
+- **Identity** comes from `auth.uid()`, never from an argument. A payment always has the caller on one side: as the sender of a new one, or as the recipient of one recorded as received.
 - **Reads** go through RLS: people see only groups they are active in. Signed-out users can read nothing.
 - **Writes** go through functions. Clients have no direct write access to any table except their own profile's name and avatar.
 - **Functions** that run with elevated rights fix their `search_path`, check the caller first, and are closed to signed-out users. Internal helpers cannot be called by clients at all. A test holds the complete list of callable functions.
@@ -112,6 +113,7 @@ Other changes are safe to repeat: leaving, removing, changing a role, archiving,
 | `20261226092000_phase_b_expenses_and_payments.sql` | Expenses and payments                                                       |
 | `20261231090000_reusable_invites.sql`              | Invitations for several people, each account once                           |
 | `20261231091000_bill_photos.sql`                   | Private storage bucket for bills, and who may add, see and delete them      |
+| `20261231092000_received_payments.sql`             | Recording money received                                                    |
 
 Rules for changing the database:
 

@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   cancelSettlement,
   confirmSettlement,
+  recordReceivedPayment,
   recordSettlement,
   rejectSettlement,
 } from "./settlement.service";
@@ -40,6 +41,31 @@ describe("settlement service", () => {
       p_method: "upi",
       p_note: undefined,
     });
+  });
+
+  it("records money received through its own RPC, without sending a recipient", async () => {
+    const row = { id: paymentId, status: "confirmed" };
+    respond(row);
+    const input = {
+      groupId,
+      fromUserId: toUserId,
+      amountPaise: 500,
+      clientRequestId,
+    };
+    await expect(recordReceivedPayment(input)).resolves.toEqual(row);
+    expect(rpc).toHaveBeenCalledWith("record_received_payment", {
+      p_group_id: groupId,
+      p_from_user_id: toUserId,
+      p_amount_paise: 500,
+      p_client_request_id: clientRequestId,
+      p_method: "other",
+      p_note: undefined,
+    });
+    rpc.mockClear();
+    await expect(
+      recordReceivedPayment({ ...input, amountPaise: 0 }),
+    ).rejects.toMatchObject({ fields: { amount: expect.any(String) } });
+    expect(rpc).not.toHaveBeenCalled();
   });
 
   it.each([
