@@ -39,6 +39,7 @@ Every service function throws `ServiceError` from `@/services/errors`. `message`
 | `request_reused`                                                      | `conflict`     | An earlier attempt was saved with other details        |
 | `invite_invalid`                                                      | `not_found`    | Unknown or malformed link                              |
 | `invite_used`, `invite_revoked`, `invite_expired`                     | `conflict`     | A new link is needed                                   |
+| `invite_already_yours`                                                | `conflict`     | They joined with this link before and left             |
 | `invite_removed_member`                                               | `permission`   | Removed people need a newer invitation                 |
 
 ## Request IDs
@@ -63,11 +64,11 @@ Paged functions take `{ cursor?, limit? }` and return `{ items, nextCursor }`. L
 
 `@/services/profiles/profile.service`
 
-| Function                                 | Returns                                                               |
-| ---------------------------------------- | --------------------------------------------------------------------- |
-| `fetchMyProfile()`                       | `Profile { id, name, avatarUrl, createdAt }`                          |
-| `updateMyProfile({ name?, avatarUrl? })` | `Profile`. `avatarUrl: null` removes the picture                      |
-| `validateProfileInput(input)`            | Messages by field: `name`, `avatarUrl`                                |
+| Function                                 | Returns                                          |
+| ---------------------------------------- | ------------------------------------------------ |
+| `fetchMyProfile()`                       | `Profile { id, name, avatarUrl, createdAt }`     |
+| `updateMyProfile({ name?, avatarUrl? })` | `Profile`. `avatarUrl: null` removes the picture |
+| `validateProfileInput(input)`            | Messages by field: `name`, `avatarUrl`           |
 
 The avatar starts as the Google picture. Uploading a picture is not supported yet.
 
@@ -113,17 +114,17 @@ Load members with `includeFormer: true` wherever old expenses or payments show n
 
 `@/services/groups/invite.service`
 
-| Function                                          | Who                  | Returns                                                                               |
-| ------------------------------------------------- | -------------------- | ------------------------------------------------------------------------------------- |
-| `createGroupInvite(groupId, { expiresInHours? })` | Admins               | `{ id, link, expiresAt }`. 1-720 hours, 168 by default                                |
-| `fetchGroupInvites(groupId)`                      | Admins               | `GroupInvite[]` with `status`: `open`, `used`, `revoked` or `expired`. The newest 100 |
-| `revokeGroupInvite(inviteId)`                     | Admins               | Nothing                                                                               |
-| `fetchInvitePreview(linkOrToken)`                 | Anyone with the link | Group name, type, member count, who invited, `isMember`                               |
-| `acceptGroupInvite(linkOrToken)`                  | Anyone with the link | `{ groupId }`                                                                         |
-| `parseInviteToken(text)`                          |                      | The token in a link, QR code or pasted text, or `null`                                |
+| Function                                                    | Who                  | Returns                                                                                                          |
+| ----------------------------------------------------------- | -------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `createGroupInvite(groupId, { expiresInHours?, maxUses? })` | Admins               | `{ id, link, expiresAt }`. 1-720 hours, 168 by default. 1-20 people, 1 by default                                |
+| `fetchGroupInvites(groupId)`                                | Admins               | `GroupInvite[]` with `status`: `open`, `used`, `revoked` or `expired`, `usesCount` and `maxUses`. The newest 100 |
+| `revokeGroupInvite(inviteId)`                               | Admins               | Nothing                                                                                                          |
+| `fetchInvitePreview(linkOrToken)`                           | Anyone with the link | Group name, type, member count, who invited, `isMember`                                                          |
+| `acceptGroupInvite(linkOrToken)`                            | Anyone with the link | `{ groupId }`                                                                                                    |
+| `parseInviteToken(text)`                                    |                      | The token in a link, QR code or pasted text, or `null`                                                           |
 
-- **Each link lets one person in.** Inviting three people takes three links or QR codes.
-- **The link is available only once**, in the result of `createGroupInvite`. If it is lost, revoke it and create another.
+- **A link lets `maxUses` people in, and each account once.** Someone who joined with it and left needs a new one. The limit is per account, not per device.
+- **The server returns the link only once**, from `createGroupInvite`. `features/invites/saved-links` remembers it on the device that made it, so it can be shared again from there.
 - For a QR code, encode `link` as it is.
 - If `isMember` is true, open the group with `groupId` instead of offering to join.
 
@@ -174,6 +175,19 @@ The four kinds of `split`:
 
 In `ExpenseReadModel`, `core.payers`, `core.splits` and `core.totalAmount` hold the amounts, and `core.status` is `active` or `voided`. `expenseImpactForUser(expense, userId)` gives the effect on one person's balance.
 
+## Bill photos
+
+`@/services/bills/bill.service`
+
+| Function                                | Who                          | Returns                              |
+| --------------------------------------- | ---------------------------- | ------------------------------------ |
+| `fetchBills(groupId, expenseId)`        | Members                      | `{ path, url }[]`. Links last 1 hour |
+| `uploadBills(groupId, expenseId, uris)` | Whoever can edit the expense | Nothing. JPEG, 5 MB each             |
+| `removeBill(path)`                      | Whoever can edit the expense | Nothing                              |
+| `deleteSettledBills(groupId)`           | Members                      | Nothing. Safe to call at any time    |
+
+An expense has up to three photos. They are deleted for good once the group is settled. The database decides when, but only the Storage API can delete files, so the app calls `deleteSettledBills` after a payment is confirmed and when a settled group is opened. Until someone does either, the photos stay.
+
 ## Balances
 
 `@/services/balances/balance.service`
@@ -201,7 +215,7 @@ In `ExpenseReadModel`, `core.payers`, `core.splits` and `core.totalAmount` hold 
 
 - `method` is `upi`, `cash`, `bank` or `other`.
 - `validateSettlementInput(input)` returns messages for `amount`, `method` and `note`.
-- Paying more than is owed is allowed. A warning would be helpful, but do not block it.
+- Paying more than is owed, or without owing anything, is allowed: the excess is an advance, which later expenses use up. `features/payments/settle-up` works out how much. The sender is warned and confirms it, and the recipient sees what they would owe back.
 - Say "recorded" or "waiting for confirmation". Never say that Chillar sent or verified money.
 - Payments use database field names, such as `amount_paise`, `from_user_id` and `created_at`.
 
@@ -235,7 +249,7 @@ Handle unknown types with a neutral text, because more may be added.
 | Join Group           | `fetchInvitePreview`                                                        | `acceptGroupInvite`                                           | All `invite_*` reasons, `group_full`, `group_archived`                     |
 | Group Detail         | `fetchGroup`, `fetchGroupMembers`, `fetchGroupBalances`, `fetchExpensePage` | `updateGroup`, `archiveGroup`, `unarchiveGroup`, `leaveGroup` | A `null` group; hide write actions when `archivedAt` is set                |
 | Group Members        | `fetchGroupMembers`, `fetchGroupBalances`                                   | `removeGroupMember`, `setGroupMemberRole`                     | `unsettled_balance`, `pending_payments`, `last_admin`                      |
-| Invite Members       | `fetchGroupInvites`                                                         | `createGroupInvite`, `revokeGroupInvite`                      | Admins only; the link is shown once                                        |
+| Invite Members       | `fetchGroupInvites`                                                         | `createGroupInvite`, `revokeGroupInvite`                      | Admins only; share a saved link again                                      |
 | Add Expense          | `fetchGroupMembers`                                                         | `createExpense`                                               | `participant_not_member`                                                   |
 | Expense Detail       | `fetchExpense`, `fetchGroupMembers` with `includeFormer`                    | `voidExpense`                                                 | `former_member`                                                            |
 | Edit Expense         | `fetchExpense`, `fetchGroupMembers` with `includeFormer`                    | `updateExpense`                                               | `edited_elsewhere`, `former_member`. Former members' amounts cannot change |

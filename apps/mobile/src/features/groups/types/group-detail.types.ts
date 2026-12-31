@@ -13,6 +13,8 @@ export interface GroupMember {
 export interface GroupActivity {
   id: string;
   kind: "expense" | "settlement";
+  /** Set for an expense, so that it can be opened. */
+  expenseId: string | null;
   description: string;
   detail: string;
   createdAt: string;

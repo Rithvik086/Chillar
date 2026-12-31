@@ -1,5 +1,11 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import {
+  existsSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+} from "node:fs";
 import { createServer } from "node:net";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
@@ -12,7 +18,8 @@ const supabaseDir = path.resolve(__dirname, "..");
 // Counts and paise fit in a JS number in these tests; fail loudly if they ever do not.
 pg.types.setTypeParser(20, (value) => {
   const parsed = Number(value);
-  if (!Number.isSafeInteger(parsed)) throw new RangeError(`unsafe bigint ${value}`);
+  if (!Number.isSafeInteger(parsed))
+    throw new RangeError(`unsafe bigint ${value}`);
   return parsed;
 });
 
@@ -22,7 +29,11 @@ export interface TestDatabase {
   port: number;
   admin: pg.Client;
   /** Runs one statement in its own transaction as a signed-in user, or as anon when userId is null. */
-  as: (userId: string | null, sql: string, params?: unknown[]) => Promise<Row[]>;
+  as: (
+    userId: string | null,
+    sql: string,
+    params?: unknown[],
+  ) => Promise<Row[]>;
   createUser: (metadata?: Row, email?: string) => Promise<string>;
   createGroup: (adminId: string, memberIds?: string[]) => Promise<string>;
   stop: () => Promise<void>;
@@ -49,11 +60,19 @@ export async function startTestDatabase(): Promise<TestDatabase> {
   await server.initialise();
   await server.start();
 
-  const connection = { host: "127.0.0.1", port, user: "postgres", password: "postgres", database: "postgres" };
+  const connection = {
+    host: "127.0.0.1",
+    port,
+    user: "postgres",
+    password: "postgres",
+    database: "postgres",
+  };
   const pool = new pg.Pool({ ...connection, max: 10 });
   // pool.end() resolves before its connections have closed, so track them and wait before stopping the server.
   const closed: Promise<unknown>[] = [];
-  pool.on("connect", (client) => closed.push(new Promise((resolve) => client.once("end", resolve))));
+  pool.on("connect", (client) =>
+    closed.push(new Promise((resolve) => client.once("end", resolve))),
+  );
   const admin = new pg.Client(connection);
 
   const stop = async (): Promise<void> => {
@@ -68,8 +87,13 @@ export async function startTestDatabase(): Promise<TestDatabase> {
     const client = await pool.connect();
     try {
       await client.query("BEGIN");
-      await client.query("SELECT set_config('request.jwt.claim.sub', $1, true)", [userId ?? ""]);
-      await client.query(`SET LOCAL ROLE ${userId === null ? "anon" : "authenticated"}`);
+      await client.query(
+        "SELECT set_config('request.jwt.claim.sub', $1, true)",
+        [userId ?? ""],
+      );
+      await client.query(
+        `SET LOCAL ROLE ${userId === null ? "anon" : "authenticated"}`,
+      );
       const { rows } = await client.query(sql, params);
       await client.query("COMMIT");
       return rows;
@@ -81,7 +105,10 @@ export async function startTestDatabase(): Promise<TestDatabase> {
     }
   };
 
-  const createUser: TestDatabase["createUser"] = async (metadata = { full_name: "Test User" }, email = "user@example.test") => {
+  const createUser: TestDatabase["createUser"] = async (
+    metadata = { full_name: "Test User" },
+    email = "user@example.test",
+  ) => {
     const { rows } = await pool.query(
       "INSERT INTO auth.users (email, raw_user_meta_data) VALUES ($1, $2) RETURNING id",
       [email, metadata],
@@ -89,19 +116,32 @@ export async function startTestDatabase(): Promise<TestDatabase> {
     return rows[0].id;
   };
 
-  const createGroup: TestDatabase["createGroup"] = async (adminId, memberIds = []) => {
-    const [{ id }] = await as(adminId, "SELECT public.create_group('Test group') AS id");
+  const createGroup: TestDatabase["createGroup"] = async (
+    adminId,
+    memberIds = [],
+  ) => {
+    const [{ id }] = await as(
+      adminId,
+      "SELECT public.create_group('Test group') AS id",
+    );
     for (const memberId of memberIds) {
-      await admin.query("INSERT INTO public.group_members (group_id, user_id) VALUES ($1, $2)", [id, memberId]);
+      await admin.query(
+        "INSERT INTO public.group_members (group_id, user_id) VALUES ($1, $2)",
+        [id, memberId],
+      );
     }
     return id;
   };
 
   try {
     await admin.connect();
-    await admin.query(readFileSync(path.join(__dirname, "bootstrap.sql"), "utf8"));
+    await admin.query(
+      readFileSync(path.join(__dirname, "bootstrap.sql"), "utf8"),
+    );
     const migrationsDir = path.join(supabaseDir, "migrations");
-    for (const file of readdirSync(migrationsDir).filter((name) => name.endsWith(".sql")).sort()) {
+    for (const file of readdirSync(migrationsDir)
+      .filter((name) => name.endsWith(".sql"))
+      .sort()) {
       await admin.query(readFileSync(path.join(migrationsDir, file), "utf8"));
     }
   } catch (error) {
@@ -119,14 +159,18 @@ function hydrateBinaryLinks(): void {
   const platform = process.platform === "win32" ? "windows" : process.platform;
   let entry: string;
   try {
-    entry = embeddedRequire.resolve(`@embedded-postgres/${platform}-${process.arch}`);
+    entry = embeddedRequire.resolve(
+      `@embedded-postgres/${platform}-${process.arch}`,
+    );
   } catch {
     return; // Let embedded-postgres report an unsupported platform itself.
   }
   let root = path.dirname(entry);
-  while (!existsSync(path.join(root, "package.json"))) root = path.dirname(root);
+  while (!existsSync(path.join(root, "package.json")))
+    root = path.dirname(root);
   const script = path.join(root, "scripts", "hydrate-symlinks.js");
-  if (existsSync(script)) execFileSync(process.execPath, [script], { cwd: root, stdio: "ignore" });
+  if (existsSync(script))
+    execFileSync(process.execPath, [script], { cwd: root, stdio: "ignore" });
 }
 
 export function freePort(): Promise<number> {

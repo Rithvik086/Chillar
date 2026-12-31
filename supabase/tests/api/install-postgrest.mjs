@@ -14,23 +14,32 @@ const ASSETS = {
   },
 };
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
+const root = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  "../../..",
+);
 const directory = path.join(root, "node_modules/.cache/postgrest", VERSION);
 const binary = path.join(directory, "postgrest");
 
 if (!process.env.POSTGREST_BIN && !existsSync(binary)) {
   const asset = ASSETS[`${process.platform}-${process.arch}`];
   if (!asset) {
-    console.error(`No PostgREST download is configured for ${process.platform}-${process.arch}. Install it and set POSTGREST_BIN to its path.`);
+    console.error(
+      `No PostgREST download is configured for ${process.platform}-${process.arch}. Install it and set POSTGREST_BIN to its path.`,
+    );
     process.exit(1);
   }
-  const response = await fetch(`https://github.com/PostgREST/postgrest/releases/download/${VERSION}/${asset.file}`, {
-    signal: AbortSignal.timeout(60_000),
-  });
+  const response = await fetch(
+    `https://github.com/PostgREST/postgrest/releases/download/${VERSION}/${asset.file}`,
+    {
+      signal: AbortSignal.timeout(60_000),
+    },
+  );
   if (!response.ok) throw new Error(`Download failed: ${response.status}`);
   const archive = Buffer.from(await response.arrayBuffer());
   const sha256 = createHash("sha256").update(archive).digest("hex");
-  if (sha256 !== asset.sha256) throw new Error(`Unexpected checksum: ${sha256}`);
+  if (sha256 !== asset.sha256)
+    throw new Error(`Unexpected checksum: ${sha256}`);
   mkdirSync(directory, { recursive: true });
   writeFileSync(path.join(directory, asset.file), archive);
   execFileSync("tar", ["-xJf", asset.file, "postgrest"], { cwd: directory });

@@ -8,8 +8,13 @@ export function useReducedMotion(): boolean | null {
     let isMounted = true;
     AccessibilityInfo.isReduceMotionEnabled()
       .catch(() => false)
-      .then((value) => { if (isMounted) setReduced(value); });
-    const subscription = AccessibilityInfo.addEventListener("reduceMotionChanged", setReduced);
+      .then((value) => {
+        if (isMounted) setReduced(value);
+      });
+    const subscription = AccessibilityInfo.addEventListener(
+      "reduceMotionChanged",
+      setReduced,
+    );
     return () => {
       isMounted = false;
       subscription.remove();

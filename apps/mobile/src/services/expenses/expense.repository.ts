@@ -28,11 +28,17 @@ type ExpenseWithAllocations = ExpenseRow & {
 };
 
 /** Every expense of a group, newest first. For long lists, prefer fetchExpensePage. */
-export function fetchGroupExpenses(groupId: string, options: ExpenseReadOptions = {}): Promise<ExpenseReadModel[]> {
+export function fetchGroupExpenses(
+  groupId: string,
+  options: ExpenseReadOptions = {},
+): Promise<ExpenseReadModel[]> {
   return serviceCall("expense", async () => {
     assertValidUuid(groupId, "group ID");
     const rows = await fetchAllById<ExpenseWithAllocations>((afterId) => {
-      let query = supabase.from("expenses").select(EXPENSE_WITH_ALLOCATIONS).eq("group_id", groupId);
+      let query = supabase
+        .from("expenses")
+        .select(EXPENSE_WITH_ALLOCATIONS)
+        .eq("group_id", groupId);
       if (!options.includeVoided) query = query.is("voided_at", null);
       if (afterId !== null) query = query.gt("id", afterId);
       return query.order("id").limit(PAGE_SIZE);
@@ -50,18 +56,32 @@ export function fetchExpensePage(
     const ids = typeof groupIds === "string" ? [groupIds] : [...groupIds];
     ids.forEach((groupId) => assertValidUuid(groupId, "group ID"));
     if (ids.length === 0) return { items: [], nextCursor: null };
-    const page = await fetchNewestPage<ExpenseWithAllocations>(options, (olderThan, limit) => {
-      let query = supabase.from("expenses").select(EXPENSE_WITH_ALLOCATIONS).in("group_id", ids);
-      if (!options.includeVoided) query = query.is("voided_at", null);
-      if (olderThan !== null) query = query.or(olderThan);
-      return query.order("created_at", { ascending: false }).order("id", { ascending: false }).limit(limit);
-    });
-    return { items: page.items.map(mapExpenseWithAllocations), nextCursor: page.nextCursor };
+    const page = await fetchNewestPage<ExpenseWithAllocations>(
+      options,
+      (olderThan, limit) => {
+        let query = supabase
+          .from("expenses")
+          .select(EXPENSE_WITH_ALLOCATIONS)
+          .in("group_id", ids);
+        if (!options.includeVoided) query = query.is("voided_at", null);
+        if (olderThan !== null) query = query.or(olderThan);
+        return query
+          .order("created_at", { ascending: false })
+          .order("id", { ascending: false })
+          .limit(limit);
+      },
+    );
+    return {
+      items: page.items.map(mapExpenseWithAllocations),
+      nextCursor: page.nextCursor,
+    };
   });
 }
 
 /** Returns null when the expense does not exist or the user cannot see it. Includes voided expenses. */
-export function fetchExpense(expenseId: string): Promise<ExpenseReadModel | null> {
+export function fetchExpense(
+  expenseId: string,
+): Promise<ExpenseReadModel | null> {
   return serviceCall("expense", async () => {
     assertValidUuid(expenseId, "expense ID");
     const { data, error } = await supabase
@@ -74,6 +94,8 @@ export function fetchExpense(expenseId: string): Promise<ExpenseReadModel | null
   });
 }
 
-function mapExpenseWithAllocations(row: ExpenseWithAllocations): ExpenseReadModel {
+function mapExpenseWithAllocations(
+  row: ExpenseWithAllocations,
+): ExpenseReadModel {
   return mapExpense(row, row.expense_payers, row.expense_splits);
 }

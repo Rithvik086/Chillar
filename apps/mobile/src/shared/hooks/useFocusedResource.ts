@@ -25,7 +25,11 @@ export function useFocusedResource<T>(
   load: () => Promise<T>,
   fallbackError: string,
 ): FocusedResource<T> {
-  const [state, setState] = useState<ResourceState<T>>({ key, data: null, error: null });
+  const [state, setState] = useState<ResourceState<T>>({
+    key,
+    data: null,
+    error: null,
+  });
   const [isRefreshing, setIsRefreshing] = useState(false);
   const latestRequest = useRef(0);
   const latestLoad = useRef(load);
@@ -39,10 +43,12 @@ export function useFocusedResource<T>(
     }
     try {
       const data = await latestLoad.current();
-      if (request === latestRequest.current) setState({ key, data, error: null });
+      if (request === latestRequest.current)
+        setState({ key, data, error: null });
     } catch (error) {
       const message = error instanceof Error ? error.message : fallbackError;
-      if (request === latestRequest.current) setState({ key, data: null, error: message });
+      if (request === latestRequest.current)
+        setState({ key, data: null, error: message });
     } finally {
       if (request === latestRequest.current) setIsRefreshing(false);
     }

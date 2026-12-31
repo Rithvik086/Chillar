@@ -5,6 +5,10 @@ import { supabase } from "@/utils/supabase";
 export async function getCurrentUserId(): Promise<string> {
   const { data, error } = await supabase.auth.getSession();
   if (error) throw error;
-  if (!data.session) throw new ServiceError("authentication", "Your session has expired. Please sign in again.");
+  if (!data.session)
+    throw new ServiceError(
+      "authentication",
+      "Your session has expired. Please sign in again.",
+    );
   return data.session.user.id;
 }

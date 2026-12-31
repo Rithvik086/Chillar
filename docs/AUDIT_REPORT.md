@@ -22,19 +22,19 @@ The remote project was paused during the audit. Once restored, it was compared w
 
 ## Baseline and final results
 
-| Check | Before | After |
-|---|---|---|
-| Tests | 48 passed | 115 passed, including 45 against PostgreSQL 17 |
-| Typecheck, all workspaces | Passed | Passed |
-| `npm run build` | Passed | Passed |
-| `expo config` | Passed | Passed |
-| Android Expo export | Passed | Passed |
-| `git diff --check` | Not run | Passed |
-| `expo-doctor` | 3 of 20 checks failed | Same 3 fail |
-| `expo install --check` | 7 packages behind | Same |
-| `npm audit` | 9 findings, 2 critical | 7 findings, 0 critical |
-| Remote migration history | Could not connect | All three migrations are recorded |
-| App on a device or emulator | Not run | Not run |
+| Check                       | Before                 | After                                          |
+| --------------------------- | ---------------------- | ---------------------------------------------- |
+| Tests                       | 48 passed              | 115 passed, including 45 against PostgreSQL 17 |
+| Typecheck, all workspaces   | Passed                 | Passed                                         |
+| `npm run build`             | Passed                 | Passed                                         |
+| `expo config`               | Passed                 | Passed                                         |
+| Android Expo export         | Passed                 | Passed                                         |
+| `git diff --check`          | Not run                | Passed                                         |
+| `expo-doctor`               | 3 of 20 checks failed  | Same 3 fail                                    |
+| `expo install --check`      | 7 packages behind      | Same                                           |
+| `npm audit`                 | 9 findings, 2 critical | 7 findings, 0 critical                         |
+| Remote migration history    | Could not connect      | All three migrations are recorded              |
+| App on a device or emulator | Not run                | Not run                                        |
 
 The original tests passed while several P0 defects existed. Three of them asserted the defective behaviour and were corrected: equal repeated payments were expected to fail, dashboard totals were expected to contradict each other, and suggestions depended on input order.
 
@@ -46,53 +46,53 @@ Status is **Fixed** or **Open**. Database fixes (DB) are in the Phase A migratio
 
 ### P0: financial corruption, security, data loss
 
-| ID | Problem and impact | Root cause | Fix | Verified by | Status |
-|---|---|---|---|---|---|
-| FIN-01 | Two payments of the same amount between the same people made every balance in the group fail to load | `apply.ts` identified duplicates by people and amount | Identify duplicates by payment ID | `regressions.test.ts` | Fixed |
-| FIN-02 | An overpayment, or voiding an expense after it was repaid, made the group's balances fail to load | `apply.ts` rejected confirmed payments larger than the current debt, and dropped people without expenses | The excess becomes a balance in the other direction | `regressions.test.ts`, `balance.service.test.ts` | Fixed |
-| FIN-03 | Any participant with a zero share made the group's balances fail to load | Negating zero gave `-0`, which validation rejects | Subtract instead of adding a negated value | `regressions.test.ts` | Fixed |
-| FIN-04 | Groups stopped loading at about 200 expenses split five ways | The API returns at most 1,000 rows without an error, so shares were missing | Read each expense with its allocations, in pages by ID | `pagination.test.ts`; 1,200 expenses read through PostgREST. Old code failed at 220 | Fixed |
-| FIN-05 | "You owe" and "You're owed" on Home were wrong and did not add up to the balance | Totals were summed per expense and then clamped | Sum each group's net balance (semantics below) | `dashboard.service.test.ts` | Fixed |
-| DB-01 | People who had left a group could still edit and void expenses they created | `can_manage_expense` did not check membership | Require active membership | `database.test.ts` | Fixed |
-| DB-02 | An admin who opened an invite link became an ordinary member, possibly leaving no admin | `accept_group_invite` overwrote the role | Existing members keep their role and do not use up the invite | `database.test.ts` | Fixed |
-| DB-03 | Retrying after a lost response could create a second expense or payment | No idempotency in the database | A request ID per attempt, unique per user, checked by the database | `database.test.ts`, with concurrent requests | Fixed |
-| DB-04 | One member could make a group unreadable for everyone with an enormous amount | No upper limit; large values exceed JavaScript's safe integers | Limit of INR 100 crore per record | `database.test.ts` | Fixed |
+| ID     | Problem and impact                                                                                   | Root cause                                                                                               | Fix                                                                | Verified by                                                                         | Status |
+| ------ | ---------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ | ----------------------------------------------------------------------------------- | ------ |
+| FIN-01 | Two payments of the same amount between the same people made every balance in the group fail to load | `apply.ts` identified duplicates by people and amount                                                    | Identify duplicates by payment ID                                  | `regressions.test.ts`                                                               | Fixed  |
+| FIN-02 | An overpayment, or voiding an expense after it was repaid, made the group's balances fail to load    | `apply.ts` rejected confirmed payments larger than the current debt, and dropped people without expenses | The excess becomes a balance in the other direction                | `regressions.test.ts`, `balance.service.test.ts`                                    | Fixed  |
+| FIN-03 | Any participant with a zero share made the group's balances fail to load                             | Negating zero gave `-0`, which validation rejects                                                        | Subtract instead of adding a negated value                         | `regressions.test.ts`                                                               | Fixed  |
+| FIN-04 | Groups stopped loading at about 200 expenses split five ways                                         | The API returns at most 1,000 rows without an error, so shares were missing                              | Read each expense with its allocations, in pages by ID             | `pagination.test.ts`; 1,200 expenses read through PostgREST. Old code failed at 220 | Fixed  |
+| FIN-05 | "You owe" and "You're owed" on Home were wrong and did not add up to the balance                     | Totals were summed per expense and then clamped                                                          | Sum each group's net balance (semantics below)                     | `dashboard.service.test.ts`                                                         | Fixed  |
+| DB-01  | People who had left a group could still edit and void expenses they created                          | `can_manage_expense` did not check membership                                                            | Require active membership                                          | `database.test.ts`                                                                  | Fixed  |
+| DB-02  | An admin who opened an invite link became an ordinary member, possibly leaving no admin              | `accept_group_invite` overwrote the role                                                                 | Existing members keep their role and do not use up the invite      | `database.test.ts`                                                                  | Fixed  |
+| DB-03  | Retrying after a lost response could create a second expense or payment                              | No idempotency in the database                                                                           | A request ID per attempt, unique per user, checked by the database | `database.test.ts`, with concurrent requests                                        | Fixed  |
+| DB-04  | One member could make a group unreadable for everyone with an enormous amount                        | No upper limit; large values exceed JavaScript's safe integers                                           | Limit of INR 100 crore per record                                  | `database.test.ts`                                                                  | Fixed  |
 
 ### P1: major functional and architectural defects
 
-| ID | Problem and impact | Fix | Status |
-|---|---|---|---|
-| DB-05 | Admins could replace a member with any other user, or change a group's owner. Users could claim any phone number, blocking its owner. Payments could be inserted with a false date. `anon` and `authenticated` held `TRUNCATE` on nearly every table; this is not reachable through the API, but it bypasses RLS | Grant only the needed columns; create groups and payments only through functions; remove unused privileges and policies | Fixed |
-| DB-06 | Sign-up fails if a Google name is longer than 80 characters | Shorten the name | Fixed |
-| APP-01 | After one failed attempt, Create Group did nothing until the screen was reopened | Release the submit lock on failure (`useCreateGroup.ts`) | Fixed |
-| APP-02 | Create Group reported failure if reading the new group back failed, inviting a duplicate | Return the ID from the create call | Fixed |
-| APP-03 | Returning to Home, Groups or a group showed old data, for example a missing new group | Reload on focus (`useFocusedResource.ts`) | Fixed |
-| APP-04 | Settlements showed the wrong sign, and other people's payments appeared as your gain | One shared definition of impact, matching balances | Fixed |
-| APP-05 | Tests and the app used the last built `dist` of the financial engine, which could be out of date | Tests use the source; `npm run mobile` and `npm run android` build it first. Running `expo start` directly inside `apps/mobile` still skips that build | Fixed |
-| DB-07 | The database cannot be rebuilt from migrations. Only two exist, neither creates a table, and the sign-up trigger on `auth.users` is not recorded anywhere | Needs a baseline taken from the remote project | Open |
+| ID     | Problem and impact                                                                                                                                                                                                                                                                                               | Fix                                                                                                                                                    | Status |
+| ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | ------ |
+| DB-05  | Admins could replace a member with any other user, or change a group's owner. Users could claim any phone number, blocking its owner. Payments could be inserted with a false date. `anon` and `authenticated` held `TRUNCATE` on nearly every table; this is not reachable through the API, but it bypasses RLS | Grant only the needed columns; create groups and payments only through functions; remove unused privileges and policies                                | Fixed  |
+| DB-06  | Sign-up fails if a Google name is longer than 80 characters                                                                                                                                                                                                                                                      | Shorten the name                                                                                                                                       | Fixed  |
+| APP-01 | After one failed attempt, Create Group did nothing until the screen was reopened                                                                                                                                                                                                                                 | Release the submit lock on failure (`useCreateGroup.ts`)                                                                                               | Fixed  |
+| APP-02 | Create Group reported failure if reading the new group back failed, inviting a duplicate                                                                                                                                                                                                                         | Return the ID from the create call                                                                                                                     | Fixed  |
+| APP-03 | Returning to Home, Groups or a group showed old data, for example a missing new group                                                                                                                                                                                                                            | Reload on focus (`useFocusedResource.ts`)                                                                                                              | Fixed  |
+| APP-04 | Settlements showed the wrong sign, and other people's payments appeared as your gain                                                                                                                                                                                                                             | One shared definition of impact, matching balances                                                                                                     | Fixed  |
+| APP-05 | Tests and the app used the last built `dist` of the financial engine, which could be out of date                                                                                                                                                                                                                 | Tests use the source; `npm run mobile` and `npm run android` build it first. Running `expo start` directly inside `apps/mobile` still skips that build | Fixed  |
+| DB-07  | The database cannot be rebuilt from migrations. Only two exist, neither creates a table, and the sign-up trigger on `auth.users` is not recorded anywhere                                                                                                                                                        | Needs a baseline taken from the remote project                                                                                                         | Open   |
 
 APP-01, APP-03 and the navigation changes are checked by typecheck and export only. The repo has no component test setup, and no device was used.
 
 ### P2: reliability, maintainability, performance
 
-| ID | Problem | Status |
-|---|---|---|
-| FIN-06 | Percentage splits could charge a leftover paisa to someone at 0% | Fixed |
-| FIN-07 | Settlement suggestions changed with the order of the input | Fixed: largest first, then by user ID |
-| APP-06 | Home made eight requests per group, plus three. It now makes three in total for typical data | Fixed |
-| APP-07 | Network failures were reported as unexpected errors, and payment errors mentioned expenses | Fixed |
-| APP-08 | Retrying a confirmation that had already succeeded reported "not found" | Fixed |
-| APP-09 | Sign-out failed offline, and signed out every device when it succeeded | Fixed: affects this device only |
-| APP-10 | A failed Google callback could not be retried and left no way back. Session tokens stayed in memory after sign-out | Fixed |
-| APP-11 | A slow response could overwrite newer data, or show the previous group | Fixed |
-| APP-12 | The Supabase client was untyped, and missing configuration gave an unclear error | Fixed |
-| APP-13 | Rejected and cancelled payments were labelled "Pending"; voided expenses showed an effect on your balance | Fixed |
-| APP-14 | Amounts such as INR 1,250.50 displayed as 1,250.5 | Fixed |
-| APP-15 | Create Group asks for a group type that is never saved | Open: product decision |
-| SEC-01 | `accept_group_invite` accepts the stored hash itself, so hashing gives no protection if the table leaks | Open: fix with the invite feature |
-| SEC-02 | Session tokens are stored unencrypted in AsyncStorage | Open: needs a new dependency |
-| DEP-01 | Seven Expo and React Native packages are behind, and two React versions are installed (only one is bundled) | Open: needs a device test |
-| DEP-02 | Two critical advisories, in Vite and cross-spawn | Fixed. Seven non-critical ones remain |
+| ID     | Problem                                                                                                            | Status                                |
+| ------ | ------------------------------------------------------------------------------------------------------------------ | ------------------------------------- |
+| FIN-06 | Percentage splits could charge a leftover paisa to someone at 0%                                                   | Fixed                                 |
+| FIN-07 | Settlement suggestions changed with the order of the input                                                         | Fixed: largest first, then by user ID |
+| APP-06 | Home made eight requests per group, plus three. It now makes three in total for typical data                       | Fixed                                 |
+| APP-07 | Network failures were reported as unexpected errors, and payment errors mentioned expenses                         | Fixed                                 |
+| APP-08 | Retrying a confirmation that had already succeeded reported "not found"                                            | Fixed                                 |
+| APP-09 | Sign-out failed offline, and signed out every device when it succeeded                                             | Fixed: affects this device only       |
+| APP-10 | A failed Google callback could not be retried and left no way back. Session tokens stayed in memory after sign-out | Fixed                                 |
+| APP-11 | A slow response could overwrite newer data, or show the previous group                                             | Fixed                                 |
+| APP-12 | The Supabase client was untyped, and missing configuration gave an unclear error                                   | Fixed                                 |
+| APP-13 | Rejected and cancelled payments were labelled "Pending"; voided expenses showed an effect on your balance          | Fixed                                 |
+| APP-14 | Amounts such as INR 1,250.50 displayed as 1,250.5                                                                  | Fixed                                 |
+| APP-15 | Create Group asks for a group type that is never saved                                                             | Open: product decision                |
+| SEC-01 | `accept_group_invite` accepts the stored hash itself, so hashing gives no protection if the table leaks            | Open: fix with the invite feature     |
+| SEC-02 | Session tokens are stored unencrypted in AsyncStorage                                                              | Open: needs a new dependency          |
+| DEP-01 | Seven Expo and React Native packages are behind, and two React versions are installed (only one is bundled)        | Open: needs a device test             |
+| DEP-02 | Two critical advisories, in Vite and cross-spawn                                                                   | Fixed. Seven non-critical ones remain |
 
 `npm audit fix` was tried and reverted: it changed native Expo modules and added a second Metro version. `npm audit fix --force` was not run.
 
@@ -105,9 +105,9 @@ APP-01, APP-03 and the navigation changes are checked by typecheck and export on
 
 **Dashboard amounts**
 
-- *Group balance*: what you paid minus your shares, plus confirmed payments you sent, minus those you received. Positive means you are owed.
-- *You owe*: the total of groups where your balance is negative. *You're owed*: the total of groups where it is positive.
-- *Total balance*: always "You're owed" minus "You owe".
+- _Group balance_: what you paid minus your shares, plus confirmed payments you sent, minus those you received. Positive means you are owed.
+- _You owe_: the total of groups where your balance is negative. _You're owed_: the total of groups where it is positive.
+- _Total balance_: always "You're owed" minus "You owe".
 
 Debts in both directions inside one group cancel out, because the group settles as a whole.
 

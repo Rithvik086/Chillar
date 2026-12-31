@@ -1,5 +1,12 @@
 import { useEffect, useRef, useState, type ReactElement } from "react";
-import { Animated, Easing, Image, Platform, StyleSheet, View } from "react-native";
+import {
+  Animated,
+  Easing,
+  Image,
+  Platform,
+  StyleSheet,
+  View,
+} from "react-native";
 import { useReducedMotion } from "@/shared/hooks/useReducedMotion";
 import { colors } from "@/shared/theme";
 
@@ -12,7 +19,11 @@ const SMALLEST = 270;
  * The welcome picture: a coin with one share pulled out, over chai and the accounts. On phones the
  * coin rises out of the red panel onto the page; `fullPanel` fills the whole area instead.
  */
-export function HeroArtwork({ fullPanel = false }: { fullPanel?: boolean }): ReactElement {
+export function HeroArtwork({
+  fullPanel = false,
+}: {
+  fullPanel?: boolean;
+}): ReactElement {
   const [area, setArea] = useState({ width: 0, height: 0 });
   const reducedMotion = useReducedMotion();
   const progress = useRef(new Animated.Value(0)).current;
@@ -42,18 +53,32 @@ export function HeroArtwork({ fullPanel = false }: { fullPanel?: boolean }): Rea
   const top = fullPanel ? spare / 2 : Math.min(32, spare * 0.3);
   const panelTop = fullPanel ? 0 : top + size * 0.24;
   const raysSize = Math.max(area.width, area.height) * 2.2;
-  const layer = { position: "absolute" as const, left, top, width: size, height: size };
-  const slide = (distance: number) => progress.interpolate({ inputRange: [0, 1], outputRange: [0, distance * size] });
+  const layer = {
+    position: "absolute" as const,
+    left,
+    top,
+    width: size,
+    height: size,
+  };
+  const slide = (distance: number) =>
+    progress.interpolate({
+      inputRange: [0, 1],
+      outputRange: [0, distance * size],
+    });
 
   return (
     <View
       accessible
       accessibilityRole="image"
       accessibilityLabel="An engraved coin with one share pulled out, above an account book, two glasses of chai and a receipt."
-      onLayout={({ nativeEvent: { layout } }) => setArea({ width: layout.width, height: layout.height })}
+      onLayout={({ nativeEvent: { layout } }) =>
+        setArea({ width: layout.width, height: layout.height })
+      }
       style={[styles.area, { minHeight: SMALLEST }]}
     >
-      <View style={[styles.panel, { top: panelTop }, fullPanel && styles.fullPanel]}>
+      <View
+        style={[styles.panel, { top: panelTop }, fullPanel && styles.fullPanel]}
+      >
         {area.width > 0 ? (
           <Image
             source={require("../../../assets/art/hero-rays.webp")}
@@ -70,12 +95,26 @@ export function HeroArtwork({ fullPanel = false }: { fullPanel?: boolean }): Rea
       </View>
       {area.width > 0 ? (
         <>
-          <Image source={require("../../../assets/art/hero-coin.webp")} style={layer} />
+          <Image
+            source={require("../../../assets/art/hero-coin.webp")}
+            style={layer}
+          />
           <Animated.Image
             source={require("../../../assets/art/hero-share.webp")}
-            style={[layer, { transform: [{ translateX: slide(PULLED_OUT.x) }, { translateY: slide(PULLED_OUT.y) }] }]}
+            style={[
+              layer,
+              {
+                transform: [
+                  { translateX: slide(PULLED_OUT.x) },
+                  { translateY: slide(PULLED_OUT.y) },
+                ],
+              },
+            ]}
           />
-          <Image source={require("../../../assets/art/hero-table.webp")} style={layer} />
+          <Image
+            source={require("../../../assets/art/hero-table.webp")}
+            style={layer}
+          />
         </>
       ) : null}
     </View>
@@ -95,5 +134,12 @@ const styles = StyleSheet.create({
     backgroundColor: colors.accent,
   },
   fullPanel: { borderTopWidth: 0, borderLeftWidth: 3 },
-  rule: { position: "absolute", top: 5, left: 0, right: 0, height: 2, backgroundColor: colors.paper },
+  rule: {
+    position: "absolute",
+    top: 5,
+    left: 0,
+    right: 0,
+    height: 2,
+    backgroundColor: colors.paper,
+  },
 });

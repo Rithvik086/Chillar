@@ -14,7 +14,10 @@ export const CHAI = "#C9793A";
 const n = (value) => Number(value.toFixed(1));
 const clamp01 = (value) => Math.max(0, Math.min(1, value));
 export const rad = (degrees) => (degrees * Math.PI) / 180;
-export const polar = (cx, cy, r, degrees) => [cx + r * Math.cos(rad(degrees)), cy + r * Math.sin(rad(degrees))];
+export const polar = (cx, cy, r, degrees) => [
+  cx + r * Math.cos(rad(degrees)),
+  cy + r * Math.sin(rad(degrees)),
+];
 
 let clipCount = 0;
 /** Draws `content` only inside `path`. */
@@ -28,10 +31,13 @@ export const line = (path, width = 8, color = INK) =>
   `<path d="${path}" fill="none" stroke="${color}" stroke-width="${width}" stroke-linejoin="round" stroke-linecap="round"/>`;
 
 /** One object: colour first, printed slightly out of register, then its ink. */
-export const printed = (colour, ink, [dx, dy] = [4, 3]) => `<g transform="translate(${dx} ${dy})">${colour}</g>${ink}`;
+export const printed = (colour, ink, [dx, dy] = [4, 3]) =>
+  `<g transform="translate(${dx} ${dy})">${colour}</g>${ink}`;
 
-export const polygon = (points) => `M${points.map(([x, y]) => `${n(x)} ${n(y)}`).join("L")}Z`;
-export const polyline = (points) => `M${points.map(([x, y]) => `${n(x)} ${n(y)}`).join("L")}`;
+export const polygon = (points) =>
+  `M${points.map(([x, y]) => `${n(x)} ${n(y)}`).join("L")}Z`;
+export const polyline = (points) =>
+  `M${points.map(([x, y]) => `${n(x)} ${n(y)}`).join("L")}`;
 export const circle = (cx, cy, r) => ellipse(cx, cy, r, r);
 export const ellipse = (cx, cy, rx, ry) =>
   `M${n(cx - rx)} ${n(cy)}a${n(rx)} ${n(ry)} 0 1 0 ${n(rx * 2)} 0a${n(rx)} ${n(ry)} 0 1 0 ${n(-rx * 2)} 0Z`;
@@ -81,7 +87,10 @@ export function swell(points, widthAt, color = INK, thinnest = 0.9) {
 }
 
 /** Parallel engraved lines over a box. tone(x, y) runs from 0 (bare) to 1 (nearly solid). */
-export function hatch([x, y, w, h], { angle = 45, gap = 13, tone, color = INK, heaviest = 0.72, step = 9 }) {
+export function hatch(
+  [x, y, w, h],
+  { angle = 45, gap = 13, tone, color = INK, heaviest = 0.72, step = 9 },
+) {
   const [cx, cy] = [x + w / 2, y + h / 2];
   const reach = Math.hypot(w, h) / 2;
   const [ux, uy] = [Math.cos(rad(angle)), Math.sin(rad(angle))];
@@ -89,27 +98,54 @@ export function hatch([x, y, w, h], { angle = 45, gap = 13, tone, color = INK, h
   for (let offset = -reach; offset <= reach; offset += gap) {
     const points = [];
     for (let along = -reach; along <= reach; along += step) {
-      points.push([cx + ux * along - uy * offset, cy + uy * along + ux * offset]);
+      points.push([
+        cx + ux * along - uy * offset,
+        cy + uy * along + ux * offset,
+      ]);
     }
-    out += swell(points, ([px, py]) =>
-      px < x - gap || px > x + w + gap || py < y - gap || py > y + h + gap ? 0 : clamp01(tone(px, py)) * gap * heaviest, color);
+    out += swell(
+      points,
+      ([px, py]) =>
+        px < x - gap || px > x + w + gap || py < y - gap || py > y + h + gap
+          ? 0
+          : clamp01(tone(px, py)) * gap * heaviest,
+      color,
+    );
   }
   return out;
 }
 
 /** Concentric engraved rings. tone(degrees, radius) from 0 to 1. */
-export function rings(cx, cy, from, to, { gap = 11, tone, color = INK, heaviest = 0.7 }) {
+export function rings(
+  cx,
+  cy,
+  from,
+  to,
+  { gap = 11, tone, color = INK, heaviest = 0.7 },
+) {
   let out = "";
   for (let r = from; r <= to; r += gap) {
     const steps = Math.max(48, Math.round(r / 3));
-    const points = Array.from({ length: steps + 1 }, (_, i) => polar(cx, cy, r, (i / steps) * 360));
-    out += swell(points, ([px, py]) => clamp01(tone((Math.atan2(py - cy, px - cx) * 180) / Math.PI, r)) * gap * heaviest, color);
+    const points = Array.from({ length: steps + 1 }, (_, i) =>
+      polar(cx, cy, r, (i / steps) * 360),
+    );
+    out += swell(
+      points,
+      ([px, py]) =>
+        clamp01(tone((Math.atan2(py - cy, px - cx) * 180) / Math.PI, r)) *
+        gap *
+        heaviest,
+      color,
+    );
   }
   return out;
 }
 
 /** Hand-placed looking dots, larger where the tone is darker. */
-export function stipple([x, y, w, h], { gap = 15, tone, color = INK, largest = 0.42 }) {
+export function stipple(
+  [x, y, w, h],
+  { gap = 15, tone, color = INK, largest = 0.42 },
+) {
   let out = "";
   let row = 0;
   for (let py = y; py < y + h; py += gap * 0.86, row += 1) {
@@ -124,12 +160,27 @@ export function stipple([x, y, w, h], { gap = 15, tone, color = INK, largest = 0
 }
 
 /** The woven rosette line used on engraved certificates: several waves sharing one ring. */
-export function guilloche(cx, cy, radius, amplitude, petals, strands, width = 2.6, color = INK) {
+export function guilloche(
+  cx,
+  cy,
+  radius,
+  amplitude,
+  petals,
+  strands,
+  width = 2.6,
+  color = INK,
+) {
   let out = "";
   for (let s = 0; s < strands; s += 1) {
     const points = Array.from({ length: 721 }, (_, i) => {
       const degrees = i / 2;
-      return polar(cx, cy, radius + amplitude * Math.sin(rad(degrees * petals + (360 / strands) * s)), degrees);
+      return polar(
+        cx,
+        cy,
+        radius +
+          amplitude * Math.sin(rad(degrees * petals + (360 / strands) * s)),
+        degrees,
+      );
     });
     out += polyline(points);
   }
@@ -147,10 +198,14 @@ export function sheet(width, height, content, { rough = 3, dry = true } = {}) {
   <feDisplacementMap in="SourceGraphic" in2="wander" scale="${rough * 3.4}" xChannelSelector="R" yChannelSelector="G" result="cut"/>
   <feTurbulence type="fractalNoise" baseFrequency="0.09" numOctaves="2" seed="3" result="tooth"/>
   <feDisplacementMap in="cut" in2="tooth" scale="${rough}" xChannelSelector="G" yChannelSelector="R" result="inked"/>
-  ${dry ? `<feTurbulence type="fractalNoise" baseFrequency="0.32" numOctaves="3" seed="11"/>
+  ${
+    dry
+      ? `<feTurbulence type="fractalNoise" baseFrequency="0.32" numOctaves="3" seed="11"/>
   <feColorMatrix type="matrix" values="0 0 0 0 0.961  0 0 0 0 0.922  0 0 0 0 0.843  0 -9 0 0 2.75" result="speck"/>
   <feComposite in="speck" in2="inked" operator="in" result="wear"/>
-  <feMerge><feMergeNode in="inked"/><feMergeNode in="wear"/></feMerge>` : ""}
+  <feMerge><feMergeNode in="inked"/><feMergeNode in="wear"/></feMerge>`
+      : ""
+  }
 </filter>
 <g filter="url(#press)">${content}</g></svg>`;
 }

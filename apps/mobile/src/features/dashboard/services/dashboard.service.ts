@@ -1,9 +1,15 @@
-import { expenseImpactForUser, paymentImpactForUser } from "@/services/balances/balance.service";
+import {
+  expenseImpactForUser,
+  paymentImpactForUser,
+} from "@/services/balances/balance.service";
 import { fetchExpensePage } from "@/services/expenses/expense.repository";
 import { fetchGroupSummaries } from "@/services/groups/group.service";
 import { compareNewestFirst } from "@/services/pagination";
 import { fetchPaymentPage } from "@/services/settlements/payment.repository";
-import type { DashboardActivity, DashboardData } from "@/features/dashboard/types/dashboard.types";
+import type {
+  DashboardActivity,
+  DashboardData,
+} from "@/features/dashboard/types/dashboard.types";
 import { calculateDashboardTotals } from "@/features/dashboard/utils/dashboard.calculations";
 
 const RECENT_ACTIVITY_LIMIT = 5;
@@ -15,7 +21,10 @@ export async function fetchDashboard(userId: string): Promise<DashboardData> {
   const groupIds = [...groupNames.keys()];
   const [expenses, payments] = await Promise.all([
     fetchExpensePage(groupIds, { limit: RECENT_ACTIVITY_LIMIT }),
-    fetchPaymentPage(groupIds, { limit: RECENT_ACTIVITY_LIMIT, status: "confirmed" }),
+    fetchPaymentPage(groupIds, {
+      limit: RECENT_ACTIVITY_LIMIT,
+      status: "confirmed",
+    }),
   ]);
 
   const activities = [
@@ -41,13 +50,13 @@ export async function fetchDashboard(userId: string): Promise<DashboardData> {
 
   return {
     groups,
-    activities: activities.slice(0, RECENT_ACTIVITY_LIMIT).map(
-      ({ groupId, createdAt, ...activity }): DashboardActivity => ({
+    activities: activities
+      .slice(0, RECENT_ACTIVITY_LIMIT)
+      .map(({ groupId, createdAt, ...activity }): DashboardActivity => ({
         ...activity,
         date: createdAt,
         groupName: groupNames.get(groupId) ?? "",
-      }),
-    ),
+      })),
     ...calculateDashboardTotals(groups.map(({ balance }) => balance)),
   };
 }

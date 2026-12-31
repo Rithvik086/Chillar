@@ -17,10 +17,16 @@ export async function fetchGroupDetail(
     fetchGroupExpenses(groupId, { includeVoided: true }),
     fetchGroupPayments(groupId),
   ]);
-  if (!group) throw new ServiceError("not_found", "This group could not be found or accessed.");
+  if (!group)
+    throw new ServiceError(
+      "not_found",
+      "This group could not be found or accessed.",
+    );
 
   const { balances } = computeGroupBalances(groupId, expenses, payments);
-  const balanceByUserId = new Map(balances.map((entry) => [entry.userId, entry.balance]));
+  const balanceByUserId = new Map(
+    balances.map((entry) => [entry.userId, entry.balance]),
+  );
 
   return {
     group,
@@ -35,7 +41,11 @@ export async function fetchGroupDetail(
     payments,
     totalExpensesPaise: expenses
       .filter((expense) => expense.core.status === "active")
-      .reduce((total, expense) => addPaise(total, expense.core.totalAmount, "group total"), 0),
+      .reduce(
+        (total, expense) =>
+          addPaise(total, expense.core.totalAmount, "group total"),
+        0,
+      ),
     userBalancePaise: balanceByUserId.get(userId) ?? 0,
   };
 }

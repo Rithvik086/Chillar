@@ -49,17 +49,27 @@ describe("exchangeOAuthCallback", () => {
   });
 
   it("rejects callback errors and missing codes without exchanging", async () => {
-    await expect(exchangeOAuthCallback("chillar://auth/callback?error=access_denied")).rejects.toThrow("access_denied");
-    await expect(exchangeOAuthCallback("chillar://auth/callback")).rejects.toThrow("no authorization code");
+    await expect(
+      exchangeOAuthCallback("chillar://auth/callback?error=access_denied"),
+    ).rejects.toThrow("access_denied");
+    await expect(
+      exchangeOAuthCallback("chillar://auth/callback"),
+    ).rejects.toThrow("no authorization code");
     expect(exchangeCodeForSession).not.toHaveBeenCalled();
   });
 
   it("lets the user retry the same code after a failure", async () => {
-    exchangeCodeForSession.mockResolvedValueOnce({ data: { session: null }, error: new Error("offline") });
+    exchangeCodeForSession.mockResolvedValueOnce({
+      data: { session: null },
+      error: new Error("offline"),
+    });
     const callbackUrl = "chillar://auth/callback?code=retry-code";
     await expect(exchangeOAuthCallback(callbackUrl)).rejects.toThrow("offline");
     const session = { access_token: "second-attempt" };
-    exchangeCodeForSession.mockResolvedValueOnce({ data: { session }, error: null });
+    exchangeCodeForSession.mockResolvedValueOnce({
+      data: { session },
+      error: null,
+    });
     await expect(exchangeOAuthCallback(callbackUrl)).resolves.toBe(session);
   });
 });

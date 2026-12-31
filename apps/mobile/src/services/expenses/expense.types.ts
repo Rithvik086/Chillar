@@ -2,8 +2,10 @@ import type { Expense, SplitInput } from "@chillar/core";
 import type { Database } from "@/types/database.types";
 
 export type ExpenseRow = Database["public"]["Tables"]["expenses"]["Row"];
-export type ExpensePayerRow = Database["public"]["Tables"]["expense_payers"]["Row"];
-export type ExpenseSplitRow = Database["public"]["Tables"]["expense_splits"]["Row"];
+export type ExpensePayerRow =
+  Database["public"]["Tables"]["expense_payers"]["Row"];
+export type ExpenseSplitRow =
+  Database["public"]["Tables"]["expense_splits"]["Row"];
 
 export type ExpenseSplitType = SplitInput["type"];
 
@@ -42,7 +44,8 @@ export interface ExpenseMutationInput {
   notes?: string | null;
 }
 
-export type ExpenseField = "description" | "amount" | "payers" | "split" | "notes";
+export type ExpenseField =
+  "description" | "amount" | "payers" | "split" | "notes";
 
 export interface CreateExpenseInput extends ExpenseMutationInput {
   groupId: string;

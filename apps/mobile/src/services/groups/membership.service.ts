@@ -15,7 +15,9 @@ export function fetchGroupMembers(
     assertValidUuid(groupId, "group ID");
     let query = supabase
       .from("group_members")
-      .select("user_id, role, status, joined_at, profiles(full_name, avatar_url)")
+      .select(
+        "user_id, role, status, joined_at, profiles(full_name, avatar_url)",
+      )
       .eq("group_id", groupId);
     if (!options.includeFormer) query = query.eq("status", "active");
     const { data, error } = await query.order("joined_at").order("id");
@@ -38,17 +40,25 @@ export function fetchGroupMembers(
 export function leaveGroup(groupId: string): Promise<void> {
   return serviceCall("group", async () => {
     assertValidUuid(groupId, "group ID");
-    const { error } = await supabase.rpc("leave_group", { p_group_id: groupId });
+    const { error } = await supabase.rpc("leave_group", {
+      p_group_id: groupId,
+    });
     if (error) throw error;
   });
 }
 
 /** Admins only. The same conditions apply to the removed person as to leaving. */
-export function removeGroupMember(groupId: string, userId: string): Promise<void> {
+export function removeGroupMember(
+  groupId: string,
+  userId: string,
+): Promise<void> {
   return serviceCall("group", async () => {
     assertValidUuid(groupId, "group ID");
     assertValidUuid(userId, "user ID");
-    const { error } = await supabase.rpc("remove_group_member", { p_group_id: groupId, p_user_id: userId });
+    const { error } = await supabase.rpc("remove_group_member", {
+      p_group_id: groupId,
+      p_user_id: userId,
+    });
     if (error) throw error;
   });
 }
@@ -57,11 +67,19 @@ export function removeGroupMember(groupId: string, userId: string): Promise<void
  * Admins only. A group may have several admins and always keeps at least one. To hand over a group,
  * make the other person an admin first, then make yourself a member.
  */
-export function setGroupMemberRole(groupId: string, userId: string, role: GroupRole): Promise<void> {
+export function setGroupMemberRole(
+  groupId: string,
+  userId: string,
+  role: GroupRole,
+): Promise<void> {
   return serviceCall("group", async () => {
     assertValidUuid(groupId, "group ID");
     assertValidUuid(userId, "user ID");
-    const { error } = await supabase.rpc("set_group_member_role", { p_group_id: groupId, p_user_id: userId, p_role: role });
+    const { error } = await supabase.rpc("set_group_member_role", {
+      p_group_id: groupId,
+      p_user_id: userId,
+      p_role: role,
+    });
     if (error) throw error;
   });
 }

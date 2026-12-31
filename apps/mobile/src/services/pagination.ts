@@ -46,13 +46,21 @@ export async function fetchAllById<Row extends { id: string }>(
  * Reads one page, newest first. The query must order by created_at and then id, both descending,
  * and apply the given filter and limit.
  */
-export async function fetchNewestPage<Row extends { id: string; created_at: string }>(
+export async function fetchNewestPage<
+  Row extends { id: string; created_at: string },
+>(
   options: PageOptions,
-  fetchRows: (olderThan: string | null, limit: number) => PromiseLike<PageResult>,
+  fetchRows: (
+    olderThan: string | null,
+    limit: number,
+  ) => PromiseLike<PageResult>,
 ): Promise<Page<Row>> {
   const limit = pageLimit(options.limit);
   // One row more than asked for tells whether another page exists.
-  const { data, error } = await fetchRows(options.cursor ? olderThanFilter(options.cursor) : null, limit + 1);
+  const { data, error } = await fetchRows(
+    options.cursor ? olderThanFilter(options.cursor) : null,
+    limit + 1,
+  );
   if (error) throw error;
   return toPage(data as Row[], limit, (row) => `${row.created_at}|${row.id}`);
 }
@@ -64,15 +72,23 @@ export function pageLimit(limit: number = DEFAULT_PAGE_LIMIT): number {
   return limit;
 }
 
-export function toPage<Row>(rows: readonly Row[], limit: number, cursorOf: (row: Row) => string): Page<Row> {
+export function toPage<Row>(
+  rows: readonly Row[],
+  limit: number,
+  cursorOf: (row: Row) => string,
+): Page<Row> {
   const items = rows.slice(0, limit);
-  return { items, nextCursor: rows.length > limit ? cursorOf(items[items.length - 1]) : null };
+  return {
+    items,
+    nextCursor: rows.length > limit ? cursorOf(items[items.length - 1]) : null,
+  };
 }
 
 /** The cursor goes into a filter expression, so anything but a timestamp and a UUID is refused. */
 function olderThanFilter(cursor: string): string {
   const [createdAt, id] = cursor.split("|");
-  if (!/^[0-9T:.+-]+$/.test(createdAt) || id === undefined) throw new TypeError("invalid page cursor");
+  if (!/^[0-9T:.+-]+$/.test(createdAt) || id === undefined)
+    throw new TypeError("invalid page cursor");
   assertValidUuid(id, "page cursor");
   return `created_at.lt."${createdAt}",and(created_at.eq."${createdAt}",id.lt.${id})`;
 }

@@ -5,7 +5,13 @@ import { AppText } from "./AppText";
 import { IconButton } from "./IconButton";
 
 /** Bar at the top of a screen that was opened from another one. */
-export function ScreenHeader({ title, subtitle, onBack, leading, action }: {
+export function ScreenHeader({
+  title,
+  subtitle,
+  onBack,
+  leading,
+  action,
+}: {
   title: string;
   subtitle?: string;
   onBack: () => void;
@@ -17,8 +23,14 @@ export function ScreenHeader({ title, subtitle, onBack, leading, action }: {
       <IconButton icon="back" label="Go back" onPress={onBack} />
       {leading}
       <View style={styles.title}>
-        <AppText variant="section" numberOfLines={2}>{title}</AppText>
-        {subtitle ? <AppText variant="caption" tone="muted">{subtitle}</AppText> : null}
+        <AppText variant="section" numberOfLines={2}>
+          {title}
+        </AppText>
+        {subtitle ? (
+          <AppText variant="caption" tone="muted">
+            {subtitle}
+          </AppText>
+        ) : null}
       </View>
       {action}
     </View>
@@ -26,6 +38,14 @@ export function ScreenHeader({ title, subtitle, onBack, leading, action }: {
 }
 
 const styles = StyleSheet.create({
-  bar: { minHeight: 60, flexDirection: "row", alignItems: "center", gap: space.sm, paddingLeft: 6, paddingRight: space.lg, paddingVertical: space.sm },
+  bar: {
+    minHeight: 60,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space.sm,
+    paddingLeft: 6,
+    paddingRight: space.lg,
+    paddingVertical: space.sm,
+  },
   title: { flex: 1, paddingLeft: 2 },
 });

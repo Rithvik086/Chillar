@@ -5,18 +5,29 @@ import { colors, radius, space } from "@/shared/theme";
 import { AppText } from "@/shared/ui/AppText";
 import { FittedAmount } from "@/shared/ui/FittedAmount";
 
-export function GroupBalanceSummary({ totalExpensesPaise, balancePaise }: {
+export function GroupBalanceSummary({
+  totalExpensesPaise,
+  balancePaise,
+}: {
   totalExpensesPaise: number;
   balancePaise: number;
 }): ReactElement {
   return (
     <View style={styles.panel}>
       <View>
-        <AppText variant="label" tone="muted">{balanceLabel(balancePaise)}</AppText>
-        <FittedAmount tone={balancePaise === 0 ? "ink" : balanceTone(balancePaise)}>{formatRupees(Math.abs(balancePaise))}</FittedAmount>
+        <AppText variant="label" tone="muted">
+          {balanceLabel(balancePaise)}
+        </AppText>
+        <FittedAmount
+          tone={balancePaise === 0 ? "ink" : balanceTone(balancePaise)}
+        >
+          {formatRupees(Math.abs(balancePaise))}
+        </FittedAmount>
       </View>
       <View style={styles.total}>
-        <AppText variant="label" tone="muted">Group spending so far</AppText>
+        <AppText variant="label" tone="muted">
+          Group spending so far
+        </AppText>
         <AppText variant="amount">{formatRupees(totalExpensesPaise)}</AppText>
       </View>
     </View>

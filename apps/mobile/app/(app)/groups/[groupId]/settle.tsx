@@ -12,16 +12,35 @@ import { EmptyState, ErrorState, LoadingState } from "@/shared/ui/States";
 export default function SettleUpScreen(): ReactElement {
   const { user } = useAuth();
   const router = useRouter();
-  const groupId = singleParam(useLocalSearchParams<{ groupId?: string | string[] }>().groupId);
-  const { data: group, error, isLoading, refresh } = useGroupDebts(groupId, user?.id);
+  const groupId = singleParam(
+    useLocalSearchParams<{ groupId?: string | string[] }>().groupId,
+  );
+  const {
+    data: group,
+    error,
+    isLoading,
+    refresh,
+  } = useGroupDebts(groupId, user?.id);
   return (
-    <Screen header={<ScreenHeader title="Settle up" onBack={() => goBack(router)} />}>
+    <Screen
+      header={<ScreenHeader title="Settle up" onBack={() => goBack(router)} />}
+    >
       {isLoading ? <LoadingState label="Loading balances" /> : null}
       {error ? <ErrorState message={error} onRetry={refresh} /> : null}
       {group && groupId && user ? (
-        group.members.length > 1
-          ? <SettleUpForm groupId={groupId} group={group} userId={user.id} onDone={() => goBack(router)} />
-          : <EmptyState title="Nobody to pay yet" message="You're the only member of this group." />
+        group.members.length > 1 ? (
+          <SettleUpForm
+            groupId={groupId}
+            group={group}
+            userId={user.id}
+            onDone={() => goBack(router)}
+          />
+        ) : (
+          <EmptyState
+            title="Nobody to pay yet"
+            message="You're the only member of this group."
+          />
+        )
       ) : null}
     </Screen>
   );

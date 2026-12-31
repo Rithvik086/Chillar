@@ -23,7 +23,15 @@ export const colors = {
   warning: "#704B12",
 } as const;
 
-export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32, xxxl: 48 } as const;
+export const space = {
+  xs: 4,
+  sm: 8,
+  md: 12,
+  lg: 16,
+  xl: 24,
+  xxl: 32,
+  xxxl: 48,
+} as const;
 export const radius = { control: 6, panel: 10, pill: 999 } as const;
 
 /** Each weight is its own file, so choose a family here instead of setting fontWeight. */

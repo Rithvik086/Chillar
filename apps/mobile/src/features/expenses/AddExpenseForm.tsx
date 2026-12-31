@@ -1,9 +1,18 @@
 import { useState, type ReactElement } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import type { FieldErrors } from "@/services/errors";
+import { BillPicker } from "@/features/bills/BillPicker";
+import { uploadBills } from "@/services/bills/bill.service";
 import { createExpense } from "@/services/expenses/expense.mutations";
-import type { ExpenseField, ExpenseSplitType } from "@/services/expenses/expense.types";
-import { DESCRIPTION_MAX_LENGTH, NOTES_MAX_LENGTH, validateExpenseInput } from "@/services/expenses/expense.validation";
+import type {
+  ExpenseField,
+  ExpenseSplitType,
+} from "@/services/expenses/expense.types";
+import {
+  DESCRIPTION_MAX_LENGTH,
+  NOTES_MAX_LENGTH,
+  validateExpenseInput,
+} from "@/services/expenses/expense.validation";
 import type { GroupMember } from "@/services/groups/group.types";
 import { formatRupees } from "@/shared/format";
 import { useSubmit } from "@/shared/hooks/useSubmit";
@@ -16,7 +25,14 @@ import { Icon } from "@/shared/ui/Icon";
 import { Section } from "@/shared/ui/Section";
 import { Notice } from "@/shared/ui/States";
 import { TextField } from "@/shared/ui/TextField";
-import { newExpenseForm, previewShares, remainderLabel, splitRemainder, toExpenseInput, type ExpenseForm } from "./expense-form";
+import {
+  newExpenseForm,
+  previewShares,
+  remainderLabel,
+  splitRemainder,
+  toExpenseInput,
+  type ExpenseForm,
+} from "./expense-form";
 
 const SEVERAL = "several";
 const SPLIT_TYPES: { value: ExpenseSplitType; label: string }[] = [
@@ -31,85 +47,173 @@ const SHARE_FIELDS = {
   shares: { label: "number of shares", prefix: "×", keyboard: "number-pad" },
 } as const;
 
-export function AddExpenseForm({ groupId, members, userId, onSaved }: {
+export function AddExpenseForm({
+  groupId,
+  members,
+  userId,
+  onSaved,
+}: {
   groupId: string;
   members: readonly GroupMember[];
   userId: string;
-  onSaved: () => void;
+  onSaved: (expenseId: string, billsFailed: boolean) => void;
 }): ReactElement {
   const memberIds = members.map((member) => member.userId);
   const [form, setForm] = useState(() => newExpenseForm(memberIds, userId));
   const [errors, setErrors] = useState<FieldErrors<ExpenseField>>({});
-  const { submit, isSubmitting, error } = useSubmit("Unable to save this expense.");
+  const [bills, setBills] = useState<string[]>([]);
+  const { submit, isSubmitting, error } = useSubmit(
+    "Unable to save this expense.",
+  );
 
   const input = toExpenseInput(form, memberIds);
   const preview = previewShares(input);
-  const nameOf = (member: GroupMember): string => (member.userId === userId ? "You" : member.name);
+  const nameOf = (member: GroupMember): string =>
+    member.userId === userId ? "You" : member.name;
 
-  function update(changes: Partial<ExpenseForm>, ...fields: ExpenseField[]): void {
+  function update(
+    changes: Partial<ExpenseForm>,
+    ...fields: ExpenseField[]
+  ): void {
     setForm((current) => ({ ...current, ...changes }));
-    setErrors((current) => ({ ...current, ...Object.fromEntries(fields.map((field) => [field, undefined])) }));
+    setErrors((current) => ({
+      ...current,
+      ...Object.fromEntries(fields.map((field) => [field, undefined])),
+    }));
   }
 
   async function save(): Promise<void> {
     const problems = validateExpenseInput(input);
     setErrors(problems);
     if (Object.keys(problems).length > 0) return;
-    const saved = await submit((clientRequestId) => createExpense({ ...input, groupId, clientRequestId }));
-    if (saved) onSaved();
+    const saved = await submit(async (clientRequestId) => {
+      const { id } = await createExpense({
+        ...input,
+        groupId,
+        clientRequestId,
+      });
+      // The expense is saved from here on, so a photo that fails must not look like a failed expense.
+      const billsFailed = await uploadBills(groupId, id, bills).then(
+        () => false,
+        () => true,
+      );
+      return { id, billsFailed };
+    });
+    if (saved) onSaved(saved.id, saved.billsFailed);
   }
 
   function toggleSharing(id: string): void {
-    update({ sharing: form.sharing.includes(id) ? form.sharing.filter((other) => other !== id) : [...form.sharing, id] }, "split");
+    update(
+      {
+        sharing: form.sharing.includes(id)
+          ? form.sharing.filter((other) => other !== id)
+          : [...form.sharing, id],
+      },
+      "split",
+    );
   }
 
   const { splitType } = form;
   return (
     <View style={styles.form}>
       <TextField
-        label="Amount" large prefix="₹" autoFocus value={form.amount} keyboardType="decimal-pad" placeholder="0"
-        onChangeText={(amount) => update({ amount }, "amount", "payers", "split")} error={errors.amount}
+        label="Amount"
+        large
+        prefix="₹"
+        autoFocus
+        value={form.amount}
+        keyboardType="decimal-pad"
+        placeholder="0"
+        onChangeText={(amount) =>
+          update({ amount }, "amount", "payers", "split")
+        }
+        error={errors.amount}
       />
       <TextField
-        label="What was it for?" value={form.description} placeholder="Dinner, petrol, electricity" maxLength={DESCRIPTION_MAX_LENGTH}
-        onChangeText={(description) => update({ description }, "description")} error={errors.description}
+        label="What was it for?"
+        value={form.description}
+        placeholder="Dinner, petrol, electricity"
+        maxLength={DESCRIPTION_MAX_LENGTH}
+        onChangeText={(description) => update({ description }, "description")}
+        error={errors.description}
       />
 
       <Section title="Who paid?">
         <ChipGroup
           label="Who paid"
           options={[
-            ...members.map((member) => ({ value: member.userId, label: nameOf(member) })),
-            ...(members.length > 1 ? [{ value: SEVERAL, label: "Several people" }] : []),
+            ...members.map((member) => ({
+              value: member.userId,
+              label: nameOf(member),
+            })),
+            ...(members.length > 1
+              ? [{ value: SEVERAL, label: "Several people" }]
+              : []),
           ]}
           value={form.singlePayer ?? SEVERAL}
-          onChange={(value) => update({ singlePayer: value === SEVERAL ? null : value }, "payers")}
+          onChange={(value) =>
+            update({ singlePayer: value === SEVERAL ? null : value }, "payers")
+          }
         />
         {form.singlePayer === null ? (
           <View style={styles.people}>
             {members.map((member, index) => (
-              <PersonRow key={member.userId} member={member} name={nameOf(member)} isFirst={index === 0}>
+              <PersonRow
+                key={member.userId}
+                member={member}
+                name={nameOf(member)}
+                isFirst={index === 0}
+              >
                 <View style={styles.input}>
                   <TextField
-                    label={`Amount paid by ${nameOf(member)}`} hideLabel prefix="₹" keyboardType="decimal-pad" placeholder="0"
+                    label={`Amount paid by ${nameOf(member)}`}
+                    hideLabel
+                    prefix="₹"
+                    keyboardType="decimal-pad"
+                    placeholder="0"
                     value={form.paid[member.userId] ?? ""}
-                    onChangeText={(text) => update({ paid: { ...form.paid, [member.userId]: text } }, "payers")}
+                    onChangeText={(text) =>
+                      update(
+                        { paid: { ...form.paid, [member.userId]: text } },
+                        "payers",
+                      )
+                    }
                   />
                 </View>
               </PersonRow>
             ))}
           </View>
         ) : null}
-        <Remainder error={errors.payers} text={form.singlePayer === null ? remainderLabel(input.amountPaise, input.payers.map(({ amount }) => amount)) : null} />
+        <Remainder
+          error={errors.payers}
+          text={
+            form.singlePayer === null
+              ? remainderLabel(
+                  input.amountPaise,
+                  input.payers.map(({ amount }) => amount),
+                )
+              : null
+          }
+        />
       </Section>
 
       <Section title="How is it split?">
-        <ChipGroup label="How it is split" options={SPLIT_TYPES} value={splitType} onChange={(value) => update({ splitType: value }, "split")} />
+        <ChipGroup
+          label="How it is split"
+          options={SPLIT_TYPES}
+          value={splitType}
+          onChange={(value) => update({ splitType: value }, "split")}
+        />
         <View style={styles.people}>
           {members.map((member, index) => {
             const id = member.userId;
             const share = preview?.get(id);
-            const detail = share !== undefined ? formatRupees(share) : preview ? "Not included" : undefined;
+            const detail =
+              share !== undefined
+                ? formatRupees(share)
+                : preview
+                  ? "Not included"
+                  : undefined;
             if (splitType === "equal") {
               const isIncluded = form.sharing.includes(id);
               return (
@@ -121,9 +225,18 @@ export function AddExpenseForm({ groupId, members, userId, onSaved }: {
                   aria-checked={isIncluded}
                   onPress={() => toggleSharing(id)}
                 >
-                  <PersonRow member={member} name={nameOf(member)} detail={detail} isFirst={index === 0}>
-                    <View style={[styles.checkbox, isIncluded && styles.checked]}>
-                      {isIncluded ? <Icon name="check" size={18} color={colors.surface} /> : null}
+                  <PersonRow
+                    member={member}
+                    name={nameOf(member)}
+                    detail={detail}
+                    isFirst={index === 0}
+                  >
+                    <View
+                      style={[styles.checkbox, isIncluded && styles.checked]}
+                    >
+                      {isIncluded ? (
+                        <Icon name="check" size={18} color={colors.surface} />
+                      ) : null}
                     </View>
                   </PersonRow>
                 </Pressable>
@@ -132,12 +245,32 @@ export function AddExpenseForm({ groupId, members, userId, onSaved }: {
             const field = SHARE_FIELDS[splitType];
             const typed = form.shares[splitType];
             return (
-              <PersonRow key={id} member={member} name={nameOf(member)} detail={splitType === "exact" ? undefined : detail} isFirst={index === 0}>
+              <PersonRow
+                key={id}
+                member={member}
+                name={nameOf(member)}
+                detail={splitType === "exact" ? undefined : detail}
+                isFirst={index === 0}
+              >
                 <View style={styles.input}>
                   <TextField
-                    label={`${nameOf(member)}: ${field.label}`} hideLabel prefix={field.prefix} keyboardType={field.keyboard} placeholder="0"
+                    label={`${nameOf(member)}: ${field.label}`}
+                    hideLabel
+                    prefix={field.prefix}
+                    keyboardType={field.keyboard}
+                    placeholder="0"
                     value={typed[id] ?? ""}
-                    onChangeText={(text) => update({ shares: { ...form.shares, [splitType]: { ...typed, [id]: text } } }, "split")}
+                    onChangeText={(text) =>
+                      update(
+                        {
+                          shares: {
+                            ...form.shares,
+                            [splitType]: { ...typed, [id]: text },
+                          },
+                        },
+                        "split",
+                      )
+                    }
                   />
                 </View>
               </PersonRow>
@@ -148,17 +281,41 @@ export function AddExpenseForm({ groupId, members, userId, onSaved }: {
       </Section>
 
       <TextField
-        label="Notes" optional multiline value={form.notes} maxLength={NOTES_MAX_LENGTH}
-        onChangeText={(notes) => update({ notes }, "notes")} error={errors.notes}
+        label="Notes"
+        optional
+        multiline
+        value={form.notes}
+        maxLength={NOTES_MAX_LENGTH}
+        onChangeText={(notes) => update({ notes }, "notes")}
+        error={errors.notes}
       />
+      <Section title="Bill photos">
+        <BillPicker
+          photos={bills}
+          disabled={isSubmitting}
+          onChange={setBills}
+        />
+      </Section>
       {error ? <Notice tone="problem">{error}</Notice> : null}
-      {Object.values(errors).some(Boolean) ? <Notice tone="problem">Check the fields marked above.</Notice> : null}
-      <Button label={isSubmitting ? "Saving..." : "Save expense"} busy={isSubmitting} onPress={() => void save()} />
+      {Object.values(errors).some(Boolean) ? (
+        <Notice tone="problem">Check the fields marked above.</Notice>
+      ) : null}
+      <Button
+        label={isSubmitting ? "Saving..." : "Save expense"}
+        busy={isSubmitting}
+        onPress={() => void save()}
+      />
     </View>
   );
 }
 
-function PersonRow({ member, name, detail, isFirst, children }: {
+function PersonRow({
+  member,
+  name,
+  detail,
+  isFirst,
+  children,
+}: {
   member: GroupMember;
   name: string;
   detail?: string;
@@ -169,18 +326,34 @@ function PersonRow({ member, name, detail, isFirst, children }: {
     <View style={[styles.person, !isFirst && styles.ruled]}>
       <Avatar name={member.name} imageUrl={member.avatarUrl} size={36} />
       <View style={styles.name}>
-        <AppText variant="strong" numberOfLines={2}>{name}</AppText>
-        {detail ? <AppText variant="caption" tone="muted">{detail}</AppText> : null}
+        <AppText variant="strong" numberOfLines={2}>
+          {name}
+        </AppText>
+        {detail ? (
+          <AppText variant="caption" tone="muted">
+            {detail}
+          </AppText>
+        ) : null}
       </View>
       {children}
     </View>
   );
 }
 
-function Remainder({ error, text }: { error?: string; text: string | null }): ReactElement | null {
+function Remainder({
+  error,
+  text,
+}: {
+  error?: string;
+  text: string | null;
+}): ReactElement | null {
   if (!error && !text) return null;
   return (
-    <AppText variant="label" tone={error ? "negative" : "warning"} accessibilityLiveRegion="polite">
+    <AppText
+      variant="label"
+      tone={error ? "negative" : "warning"}
+      accessibilityLiveRegion="polite"
+    >
       {[error, text].filter(Boolean).join(" ")}
     </AppText>
   );
@@ -188,11 +361,31 @@ function Remainder({ error, text }: { error?: string; text: string | null }): Re
 
 const styles = StyleSheet.create({
   form: { gap: space.xl },
-  people: { borderWidth: 1, borderColor: colors.line, borderRadius: radius.panel, backgroundColor: colors.surface },
-  person: { minHeight: 64, flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 12, paddingVertical: 8 },
+  people: {
+    borderWidth: 1,
+    borderColor: colors.line,
+    borderRadius: radius.panel,
+    backgroundColor: colors.surface,
+  },
+  person: {
+    minHeight: 64,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+  },
   ruled: { borderTopWidth: 1, borderTopColor: colors.line },
   name: { flex: 1 },
   input: { width: 136 },
-  checkbox: { width: 26, height: 26, alignItems: "center", justifyContent: "center", borderWidth: 2, borderColor: colors.field, borderRadius: radius.control },
+  checkbox: {
+    width: 26,
+    height: 26,
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 2,
+    borderColor: colors.field,
+    borderRadius: radius.control,
+  },
   checked: { borderColor: colors.primary, backgroundColor: colors.primary },
 });

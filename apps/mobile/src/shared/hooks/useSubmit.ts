@@ -3,7 +3,9 @@ import { newRequestId } from "@/services/request-id";
 
 export interface Submission {
   /** Runs the operation unless one is already running or has succeeded. Null when it did not succeed. */
-  submit: <T>(operation: (clientRequestId: string) => Promise<T>) => Promise<T | null>;
+  submit: <T>(
+    operation: (clientRequestId: string) => Promise<T>,
+  ) => Promise<T | null>;
   isSubmitting: boolean;
   error: string | null;
 }
@@ -15,7 +17,9 @@ export function useSubmit(fallbackError: string): Submission {
   const [error, setError] = useState<string | null>(null);
   const isLocked = useRef(false);
 
-  async function submit<T>(operation: (clientRequestId: string) => Promise<T>): Promise<T | null> {
+  async function submit<T>(
+    operation: (clientRequestId: string) => Promise<T>,
+  ): Promise<T | null> {
     if (isLocked.current) return null;
     isLocked.current = true;
     setIsSubmitting(true);

@@ -1,11 +1,18 @@
 import { serviceCall } from "@/services/errors";
-import type { Group, GroupRole, GroupSummary, GroupType } from "@/services/groups/group.types";
+import type {
+  Group,
+  GroupRole,
+  GroupSummary,
+  GroupType,
+} from "@/services/groups/group.types";
 import { compareNewestFirst } from "@/services/pagination";
 import { assertValidUuid } from "@/services/validation";
 import { supabase } from "@/utils/supabase";
 
 /** The signed-in user's groups, newest first, with their balance in each. */
-export function fetchGroupSummaries(options: { includeArchived?: boolean } = {}): Promise<GroupSummary[]> {
+export function fetchGroupSummaries(
+  options: { includeArchived?: boolean } = {},
+): Promise<GroupSummary[]> {
   return serviceCall("group", async () => {
     const { data, error } = await supabase.rpc("get_group_overviews");
     if (error) throw error;
@@ -18,7 +25,9 @@ export function fetchGroupSummaries(options: { includeArchived?: boolean } = {})
         paymentsToConfirm: row.payments_to_confirm,
         lastActivityAt: row.last_activity_at,
       }))
-      .filter(({ group }) => options.includeArchived || group.archivedAt === null)
+      .filter(
+        ({ group }) => options.includeArchived || group.archivedAt === null,
+      )
       .sort((a, b) => compareNewestFirst(a.group, b.group));
   });
 }

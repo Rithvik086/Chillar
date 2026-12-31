@@ -4,7 +4,15 @@ import { colors, radius } from "@/shared/theme";
 import { AppText } from "./AppText";
 
 /** One option in a row of choices. */
-export function Chip({ label, selected, onPress }: { label: string; selected: boolean; onPress: () => void }): ReactElement {
+export function Chip({
+  label,
+  selected,
+  onPress,
+}: {
+  label: string;
+  selected: boolean;
+  onPress: () => void;
+}): ReactElement {
   return (
     <Pressable
       accessibilityRole="radio"
@@ -12,23 +20,43 @@ export function Chip({ label, selected, onPress }: { label: string; selected: bo
       aria-checked={selected}
       onPress={onPress}
       hitSlop={4}
-      style={({ pressed }) => [styles.chip, pressed && styles.pressed, selected && styles.selected]}
+      style={({ pressed }) => [
+        styles.chip,
+        pressed && styles.pressed,
+        selected && styles.selected,
+      ]}
     >
-      <AppText variant="label" tone={selected ? "inverse" : "ink"}>{label}</AppText>
+      <AppText variant="label" tone={selected ? "inverse" : "ink"}>
+        {label}
+      </AppText>
     </Pressable>
   );
 }
 
-export function ChipGroup<T extends string>({ label, options, value, onChange }: {
+export function ChipGroup<T extends string>({
+  label,
+  options,
+  value,
+  onChange,
+}: {
   label: string;
   options: readonly { value: T; label: string }[];
   value: T | null;
   onChange: (value: T) => void;
 }): ReactElement {
   return (
-    <View accessibilityRole="radiogroup" accessibilityLabel={label} style={styles.group}>
+    <View
+      accessibilityRole="radiogroup"
+      accessibilityLabel={label}
+      style={styles.group}
+    >
       {options.map((option) => (
-        <Chip key={option.value} label={option.label} selected={option.value === value} onPress={() => onChange(option.value)} />
+        <Chip
+          key={option.value}
+          label={option.label}
+          selected={option.value === value}
+          onPress={() => onChange(option.value)}
+        />
       ))}
     </View>
   );

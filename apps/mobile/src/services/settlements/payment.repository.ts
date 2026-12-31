@@ -55,7 +55,10 @@ export function fetchPaymentPage(
       let query = supabase.from("payments").select("*").in("group_id", ids);
       if (options.status) query = query.eq("status", options.status);
       if (olderThan !== null) query = query.or(olderThan);
-      return query.order("created_at", { ascending: false }).order("id", { ascending: false }).limit(limit);
+      return query
+        .order("created_at", { ascending: false })
+        .order("id", { ascending: false })
+        .limit(limit);
     });
   });
 }
@@ -64,7 +67,11 @@ export function fetchPaymentPage(
 export function fetchPayment(paymentId: string): Promise<PaymentRow | null> {
   return serviceCall("payment", async () => {
     assertValidUuid(paymentId, "payment ID");
-    const { data, error } = await supabase.from("payments").select("*").eq("id", paymentId).maybeSingle();
+    const { data, error } = await supabase
+      .from("payments")
+      .select("*")
+      .eq("id", paymentId)
+      .maybeSingle();
     if (error) throw error;
     return data;
   });
@@ -95,5 +102,8 @@ export function fetchPendingPayments(): Promise<PendingPayments> {
 }
 
 function newestFirst(a: PaymentRow, b: PaymentRow): number {
-  return compareNewestFirst({ id: a.id, createdAt: a.created_at }, { id: b.id, createdAt: b.created_at });
+  return compareNewestFirst(
+    { id: a.id, createdAt: a.created_at },
+    { id: b.id, createdAt: b.created_at },
+  );
 }

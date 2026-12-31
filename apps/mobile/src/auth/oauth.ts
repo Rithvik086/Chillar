@@ -6,7 +6,8 @@ const callbackExchanges = new Map<string, Promise<Session>>();
 
 export async function exchangeOAuthCallback(url: string): Promise<Session> {
   const callback = Linking.parse(url);
-  const callbackError = callback.queryParams?.error_description ?? callback.queryParams?.error;
+  const callbackError =
+    callback.queryParams?.error_description ?? callback.queryParams?.error;
   if (callbackError) throw new Error(String(callbackError));
 
   const code = callback.queryParams?.code;
@@ -17,11 +18,13 @@ export async function exchangeOAuthCallback(url: string): Promise<Session> {
   const existingExchange = callbackExchanges.get(code);
   if (existingExchange) return existingExchange;
 
-  const exchange = supabase.auth.exchangeCodeForSession(code).then(({ data, error }) => {
-    if (error) throw error;
-    if (!data.session) throw new Error("Google sign-in returned no session.");
-    return data.session;
-  });
+  const exchange = supabase.auth
+    .exchangeCodeForSession(code)
+    .then(({ data, error }) => {
+      if (error) throw error;
+      if (!data.session) throw new Error("Google sign-in returned no session.");
+      return data.session;
+    });
   callbackExchanges.set(code, exchange);
   // Do not remember failures: the user must be able to retry after a network error.
   exchange.catch(() => callbackExchanges.delete(code));

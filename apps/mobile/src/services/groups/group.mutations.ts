@@ -1,11 +1,17 @@
 import { invalidFields, serviceCall } from "@/services/errors";
-import type { CreateGroupInput, GroupDetailsInput, UpdateGroupInput } from "@/services/groups/group.types";
+import type {
+  CreateGroupInput,
+  GroupDetailsInput,
+  UpdateGroupInput,
+} from "@/services/groups/group.types";
 import { validateGroupInput } from "@/services/groups/group.validation";
 import { assertValidUuid } from "@/services/validation";
 import { supabase } from "@/utils/supabase";
 
 /** Creates a group with the signed-in user as its admin. */
-export function createGroup(input: CreateGroupInput): Promise<{ groupId: string }> {
+export function createGroup(
+  input: CreateGroupInput,
+): Promise<{ groupId: string }> {
   return serviceCall("group", async () => {
     assertValidGroup(input);
     assertValidUuid(input.clientRequestId, "client request ID");
@@ -47,7 +53,10 @@ export function unarchiveGroup(groupId: string): Promise<void> {
 function setArchived(groupId: string, archived: boolean): Promise<void> {
   return serviceCall("group", async () => {
     assertValidUuid(groupId, "group ID");
-    const { error } = await supabase.rpc("set_group_archived", { p_group_id: groupId, p_archived: archived });
+    const { error } = await supabase.rpc("set_group_archived", {
+      p_group_id: groupId,
+      p_archived: archived,
+    });
     if (error) throw error;
   });
 }

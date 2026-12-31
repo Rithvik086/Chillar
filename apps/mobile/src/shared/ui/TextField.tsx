@@ -3,7 +3,10 @@ import { StyleSheet, TextInput, View, type TextInputProps } from "react-native";
 import { colors, fonts, radius } from "@/shared/theme";
 import { AppText } from "./AppText";
 
-interface TextFieldProps extends Omit<TextInputProps, "style" | "placeholderTextColor"> {
+interface TextFieldProps extends Omit<
+  TextInputProps,
+  "style" | "placeholderTextColor"
+> {
   label: string;
   optional?: boolean;
   hint?: string;
@@ -16,30 +19,81 @@ interface TextFieldProps extends Omit<TextInputProps, "style" | "placeholderText
   hideLabel?: boolean;
 }
 
-export function TextField({ label, optional, hint, error, prefix, large, hideLabel, onFocus, onBlur, ...input }: TextFieldProps): ReactElement {
+export function TextField({
+  label,
+  optional,
+  hint,
+  error,
+  prefix,
+  large,
+  hideLabel,
+  onFocus,
+  onBlur,
+  ...input
+}: TextFieldProps): ReactElement {
   const [isFocused, setIsFocused] = useState(false);
   return (
     <View style={styles.field}>
       {hideLabel ? null : (
         <AppText variant="label">
-          {label}{optional ? <AppText variant="label" tone="muted"> (optional)</AppText> : null}
+          {label}
+          {optional ? (
+            <AppText variant="label" tone="muted">
+              {" "}
+              (optional)
+            </AppText>
+          ) : null}
         </AppText>
       )}
-      <View style={[styles.box, isFocused && styles.focused, error ? styles.invalid : null]}>
-        {prefix ? <AppText variant={large ? "amountLarge" : "body"} tone="muted" style={large ? styles.largePrefix : null}>{prefix}</AppText> : null}
+      <View
+        style={[
+          styles.box,
+          isFocused && styles.focused,
+          error ? styles.invalid : null,
+        ]}
+      >
+        {prefix ? (
+          <AppText
+            variant={large ? "amountLarge" : "body"}
+            tone="muted"
+            style={large ? styles.largePrefix : null}
+          >
+            {prefix}
+          </AppText>
+        ) : null}
         <TextInput
           {...input}
           accessibilityLabel={error ? `${label}. ${error}` : label}
           placeholderTextColor={colors.muted}
           selectionColor={colors.primary}
-          onFocus={(event) => { setIsFocused(true); onFocus?.(event); }}
-          onBlur={(event) => { setIsFocused(false); onBlur?.(event); }}
-          style={[styles.input, large && styles.large, input.multiline && styles.multiline]}
+          onFocus={(event) => {
+            setIsFocused(true);
+            onFocus?.(event);
+          }}
+          onBlur={(event) => {
+            setIsFocused(false);
+            onBlur?.(event);
+          }}
+          style={[
+            styles.input,
+            large && styles.large,
+            input.multiline && styles.multiline,
+          ]}
         />
       </View>
       {error ? (
-        <AppText variant="caption" tone="negative" accessibilityLiveRegion="polite">{error}</AppText>
-      ) : hint ? <AppText variant="caption" tone="muted">{hint}</AppText> : null}
+        <AppText
+          variant="caption"
+          tone="negative"
+          accessibilityLiveRegion="polite"
+        >
+          {error}
+        </AppText>
+      ) : hint ? (
+        <AppText variant="caption" tone="muted">
+          {hint}
+        </AppText>
+      ) : null}
     </View>
   );
 }
@@ -69,7 +123,12 @@ const styles = StyleSheet.create({
     fontFamily: fonts.body,
     fontSize: 16,
   },
-  large: { minHeight: 68, fontFamily: fonts.display, fontSize: 40, letterSpacing: -1 },
+  large: {
+    minHeight: 68,
+    fontFamily: fonts.display,
+    fontSize: 40,
+    letterSpacing: -1,
+  },
   largePrefix: { fontSize: 34, lineHeight: 44 },
   multiline: { minHeight: 84, textAlignVertical: "top" },
 });

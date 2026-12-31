@@ -12,14 +12,38 @@ import { ErrorState, LoadingState } from "@/shared/ui/States";
 export default function AddExpenseScreen(): ReactElement {
   const { user } = useAuth();
   const router = useRouter();
-  const groupId = singleParam(useLocalSearchParams<{ groupId?: string | string[] }>().groupId);
-  const { data: members, error, isLoading, refresh } = useGroupMembers(groupId, user?.id);
+  const groupId = singleParam(
+    useLocalSearchParams<{ groupId?: string | string[] }>().groupId,
+  );
+  const {
+    data: members,
+    error,
+    isLoading,
+    refresh,
+  } = useGroupMembers(groupId, user?.id);
   return (
-    <Screen header={<ScreenHeader title="Add an expense" onBack={() => goBack(router)} />}>
+    <Screen
+      header={
+        <ScreenHeader title="Add an expense" onBack={() => goBack(router)} />
+      }
+    >
       {isLoading ? <LoadingState label="Loading members" /> : null}
       {error ? <ErrorState message={error} onRetry={refresh} /> : null}
       {members && groupId && user ? (
-        <AddExpenseForm groupId={groupId} members={members} userId={user.id} onSaved={() => goBack(router)} />
+        <AddExpenseForm
+          groupId={groupId}
+          members={members}
+          userId={user.id}
+          onSaved={(expenseId, billsFailed) => {
+            // The expense page is where a photo can be added again.
+            if (billsFailed)
+              router.replace({
+                pathname: "/(app)/groups/[groupId]/expenses/[expenseId]",
+                params: { groupId, expenseId, billsFailed: "true" },
+              });
+            else goBack(router);
+          }}
+        />
       ) : null}
     </Screen>
   );

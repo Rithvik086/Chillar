@@ -24,20 +24,47 @@ export interface CalculatedSplit extends ExpenseSplit {
 }
 
 /** Turns any kind of split into the exact amount each participant owes. */
-export function calculateSplit(totalAmount: Paise, split: SplitInput): CalculatedSplit[] {
+export function calculateSplit(
+  totalAmount: Paise,
+  split: SplitInput,
+): CalculatedSplit[] {
   switch (split.type) {
     case "equal":
-      return withInputs(splitEqually(totalAmount, split.participants.map(({ userId }) => userId)), () => null);
+      return withInputs(
+        splitEqually(
+          totalAmount,
+          split.participants.map(({ userId }) => userId),
+        ),
+        () => null,
+      );
     case "exact":
-      return withInputs(splitByExactAmounts(totalAmount, split.participants), () => null);
+      return withInputs(
+        splitByExactAmounts(totalAmount, split.participants),
+        () => null,
+      );
     case "percentage":
-      return withInputs(splitByPercentage(totalAmount, split.participants), (index) =>
-        percentageToBasisPoints(split.participants[index].percentage, split.participants[index].userId));
+      return withInputs(
+        splitByPercentage(totalAmount, split.participants),
+        (index) =>
+          percentageToBasisPoints(
+            split.participants[index].percentage,
+            split.participants[index].userId,
+          ),
+      );
     case "shares":
-      return withInputs(splitByShares(totalAmount, split.participants), (index) => split.participants[index].shares);
+      return withInputs(
+        splitByShares(totalAmount, split.participants),
+        (index) => split.participants[index].shares,
+      );
   }
 }
 
-function withInputs(splits: readonly ExpenseSplit[], inputAt: (index: number) => number | null): CalculatedSplit[] {
-  return splits.map((entry, index) => ({ ...entry, inputValue: inputAt(index) }));
+function withInputs(
+  splits: readonly ExpenseSplit[],
+  inputAt: (index: number) => number | null,
+): CalculatedSplit[] {
+  return splits.map((entry, index) => ({
+    ...entry,
+    inputValue: inputAt(index),
+  }));
 }

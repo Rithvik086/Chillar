@@ -13,14 +13,17 @@ export function AuthGate(): ReactElement {
   const isOAuthCallback = segments[0] === "auth";
 
   if (isLoading) {
-    return <SafeAreaView style={styles.loading}>
-      <View style={styles.loadingContent}>
-        <ActivityIndicator size="large" color={colors.primary} />
-      </View>
-    </SafeAreaView>;
+    return (
+      <SafeAreaView style={styles.loading}>
+        <View style={styles.loadingContent}>
+          <ActivityIndicator size="large" color={colors.primary} />
+        </View>
+      </SafeAreaView>
+    );
   }
 
-  if (!session && !inAuthGroup && !isOAuthCallback) return <Redirect href="/(auth)/sign-in" />;
+  if (!session && !inAuthGroup && !isOAuthCallback)
+    return <Redirect href="/(auth)/sign-in" />;
   if (session && !inAppGroup) return <Redirect href="/(app)" />;
 
   return <Stack screenOptions={{ headerShown: false }} />;

@@ -25,7 +25,8 @@ export function mapExpense(
   assertValidUuid(row.created_by, "created by");
   assertValidUuid(row.paid_by, "legacy paid_by");
   if (row.voided_by !== null) assertValidUuid(row.voided_by, "voided by");
-  if (row.currency.trim() !== "INR") throw new TypeError("only INR expenses are supported");
+  if (row.currency.trim() !== "INR")
+    throw new TypeError("only INR expenses are supported");
   assertValidSplitType(row.split_type);
 
   const payers: ExpensePayer[] = payerRows.map((payer) => {
@@ -73,18 +74,37 @@ export function mapExpense(
   };
 }
 
-function toSplitInput(type: SplitInput["type"], rows: readonly ExpenseSplitRow[]): SplitInput {
+function toSplitInput(
+  type: SplitInput["type"],
+  rows: readonly ExpenseSplitRow[],
+): SplitInput {
   // Expenses saved before the entered values were stored can only be shown as exact amounts.
   const hasInputs = rows.every(({ input_value: value }) => value !== null);
-  if (type === "equal") return { type, participants: rows.map((row) => ({ userId: row.user_id })) };
+  if (type === "equal")
+    return { type, participants: rows.map((row) => ({ userId: row.user_id })) };
   if (type === "percentage" && hasInputs) {
     return {
       type,
-      participants: rows.map((row) => ({ userId: row.user_id, percentage: basisPointsToPercentage(row.input_value!) })),
+      participants: rows.map((row) => ({
+        userId: row.user_id,
+        percentage: basisPointsToPercentage(row.input_value!),
+      })),
     };
   }
   if (type === "shares" && hasInputs) {
-    return { type, participants: rows.map((row) => ({ userId: row.user_id, shares: row.input_value! })) };
+    return {
+      type,
+      participants: rows.map((row) => ({
+        userId: row.user_id,
+        shares: row.input_value!,
+      })),
+    };
   }
-  return { type: "exact", participants: rows.map((row) => ({ userId: row.user_id, amount: row.share_amount_paise })) };
+  return {
+    type: "exact",
+    participants: rows.map((row) => ({
+      userId: row.user_id,
+      amount: row.share_amount_paise,
+    })),
+  };
 }

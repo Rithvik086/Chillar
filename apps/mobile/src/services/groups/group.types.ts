@@ -1,4 +1,11 @@
-export const GROUP_TYPES = ["trip", "home", "couple", "friends", "family", "other"] as const;
+export const GROUP_TYPES = [
+  "trip",
+  "home",
+  "couple",
+  "friends",
+  "family",
+  "other",
+] as const;
 export type GroupType = (typeof GROUP_TYPES)[number];
 export type GroupRole = "admin" | "member";
 

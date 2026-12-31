@@ -14,9 +14,19 @@ const names: Record<GroupType, string> = {
   other: "Other",
 };
 
-export function GroupTypeSelector({ value, onChange }: { value: GroupType; onChange: (value: GroupType) => void }): ReactElement {
+export function GroupTypeSelector({
+  value,
+  onChange,
+}: {
+  value: GroupType;
+  onChange: (value: GroupType) => void;
+}): ReactElement {
   return (
-    <View accessibilityRole="radiogroup" accessibilityLabel="Group type" style={styles.options}>
+    <View
+      accessibilityRole="radiogroup"
+      accessibilityLabel="Group type"
+      style={styles.options}
+    >
       {GROUP_TYPES.map((type) => {
         const isSelected = value === type;
         return (
@@ -27,10 +37,16 @@ export function GroupTypeSelector({ value, onChange }: { value: GroupType; onCha
             accessibilityState={{ checked: isSelected }}
             aria-checked={isSelected}
             onPress={() => onChange(type)}
-            style={({ pressed }) => [styles.option, (isSelected || pressed) && styles.selected, isSelected && styles.outlined]}
+            style={({ pressed }) => [
+              styles.option,
+              (isSelected || pressed) && styles.selected,
+              isSelected && styles.outlined,
+            ]}
           >
             <GroupLabel type={type} size={64} />
-            <AppText variant="label" tone={isSelected ? "primary" : "ink"}>{names[type]}</AppText>
+            <AppText variant="label" tone={isSelected ? "primary" : "ink"}>
+              {names[type]}
+            </AppText>
           </Pressable>
         );
       })}

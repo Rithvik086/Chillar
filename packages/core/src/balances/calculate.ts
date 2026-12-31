@@ -1,6 +1,11 @@
 import { Expense } from "../expenses/types";
 import { validateExpense } from "../expenses/validation";
-import { Paise, addBalance, assertSafeBalance, subtractPaise } from "../money/money";
+import {
+  Paise,
+  addBalance,
+  assertSafeBalance,
+  subtractPaise,
+} from "../money/money";
 import { InvalidSettlementError } from "../errors";
 
 export interface UserBalance {

@@ -12,8 +12,19 @@ const labels: Record<GroupType, number> = {
 };
 
 /** The small matchbox label for a type of group. Decorative: the name is always next to it. */
-export function GroupLabel({ type, size = 48 }: { type: GroupType; size?: number }): ReactElement {
+export function GroupLabel({
+  type,
+  size = 48,
+}: {
+  type: GroupType;
+  size?: number;
+}): ReactElement {
   return (
-    <Image source={labels[type] ?? labels.other} accessible={false} aria-hidden style={{ width: size, height: size, borderRadius: size / 14 }} />
+    <Image
+      source={labels[type] ?? labels.other}
+      accessible={false}
+      aria-hidden
+      style={{ width: size, height: size, borderRadius: size / 14 }}
+    />
   );
 }

@@ -28,7 +28,10 @@ export function BottomNav({ active }: { active: Tab }): ReactElement {
   }
 
   return (
-    <View accessibilityRole="tablist" style={[styles.nav, { paddingBottom: Math.max(insets.bottom, 6) }]}>
+    <View
+      accessibilityRole="tablist"
+      style={[styles.nav, { paddingBottom: Math.max(insets.bottom, 6) }]}
+    >
       <View style={styles.items}>
         {(Object.keys(TABS) as Tab[]).map((tab) => {
           const isActive = tab === active;
@@ -43,9 +46,17 @@ export function BottomNav({ active }: { active: Tab }): ReactElement {
               style={styles.item}
             >
               <View style={[styles.icon, isActive && styles.activeIcon]}>
-                <Icon name={tab} color={isActive ? colors.primary : colors.muted} />
+                <Icon
+                  name={tab}
+                  color={isActive ? colors.primary : colors.muted}
+                />
               </View>
-              <AppText maxFontSizeMultiplier={1.3} variant="caption" tone={isActive ? "primary" : "muted"} style={isActive ? styles.activeLabel : styles.label}>
+              <AppText
+                maxFontSizeMultiplier={1.3}
+                variant="caption"
+                tone={isActive ? "primary" : "muted"}
+                style={isActive ? styles.activeLabel : styles.label}
+              >
                 {TABS[tab].label}
               </AppText>
             </Pressable>
@@ -57,10 +68,28 @@ export function BottomNav({ active }: { active: Tab }): ReactElement {
 }
 
 const styles = StyleSheet.create({
-  nav: { alignItems: "center", paddingTop: 6, borderTopWidth: 1, borderTopColor: colors.line, backgroundColor: colors.surface },
+  nav: {
+    alignItems: "center",
+    paddingTop: 6,
+    borderTopWidth: 1,
+    borderTopColor: colors.line,
+    backgroundColor: colors.surface,
+  },
   items: { width: "100%", maxWidth: CONTENT_WIDTH, flexDirection: "row" },
-  item: { flex: 1, minHeight: 52, alignItems: "center", justifyContent: "center", gap: 2 },
-  icon: { width: 52, height: 30, alignItems: "center", justifyContent: "center", borderRadius: radius.control },
+  item: {
+    flex: 1,
+    minHeight: 52,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 2,
+  },
+  icon: {
+    width: 52,
+    height: 30,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: radius.control,
+  },
   activeIcon: { backgroundColor: colors.tint },
   label: { fontSize: 12, lineHeight: 16 },
   activeLabel: { fontSize: 12, lineHeight: 16, fontFamily: fonts.bold },

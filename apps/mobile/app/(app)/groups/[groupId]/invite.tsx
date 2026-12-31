@@ -9,10 +9,20 @@ import { ErrorState } from "@/shared/ui/States";
 
 export default function InviteScreen(): ReactElement {
   const router = useRouter();
-  const groupId = singleParam(useLocalSearchParams<{ groupId?: string | string[] }>().groupId);
+  const groupId = singleParam(
+    useLocalSearchParams<{ groupId?: string | string[] }>().groupId,
+  );
   return (
-    <Screen header={<ScreenHeader title="Invite people" onBack={() => goBack(router)} />}>
-      {groupId ? <InvitePanel groupId={groupId} /> : <ErrorState message="This group could not be found." />}
+    <Screen
+      header={
+        <ScreenHeader title="Invite people" onBack={() => goBack(router)} />
+      }
+    >
+      {groupId ? (
+        <InvitePanel groupId={groupId} />
+      ) : (
+        <ErrorState message="This group could not be found." />
+      )}
     </Screen>
   );
 }

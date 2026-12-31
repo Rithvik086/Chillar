@@ -19,7 +19,15 @@ const sources = {
 export type IconName = keyof typeof sources;
 
 /** Decorative: the text or button around it carries the meaning. */
-export function Icon({ name, size = 24, color = colors.ink }: { name: IconName; size?: number; color?: string }): ReactElement {
+export function Icon({
+  name,
+  size = 24,
+  color = colors.ink,
+}: {
+  name: IconName;
+  size?: number;
+  color?: string;
+}): ReactElement {
   return (
     <Image
       source={sources[name]}

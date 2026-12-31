@@ -1,5 +1,10 @@
 import { getCurrentUserId } from "@/services/auth/session";
-import { invalidFields, ServiceError, serviceCall, type FieldErrors } from "@/services/errors";
+import {
+  invalidFields,
+  ServiceError,
+  serviceCall,
+  type FieldErrors,
+} from "@/services/errors";
 import { supabase } from "@/utils/supabase";
 
 const PROFILE_COLUMNS = "id, full_name, avatar_url, created_at";
@@ -22,21 +27,35 @@ export interface UpdateProfileInput {
 export function fetchMyProfile(): Promise<Profile> {
   return serviceCall("profile", async () => {
     const userId = await getCurrentUserId();
-    const { data, error } = await supabase.from("profiles").select(PROFILE_COLUMNS).eq("id", userId).maybeSingle();
+    const { data, error } = await supabase
+      .from("profiles")
+      .select(PROFILE_COLUMNS)
+      .eq("id", userId)
+      .maybeSingle();
     if (error) throw error;
-    if (!data) throw new ServiceError("not_found", "Your profile could not be found. Please sign out and sign in again.");
+    if (!data)
+      throw new ServiceError(
+        "not_found",
+        "Your profile could not be found. Please sign out and sign in again.",
+      );
     return toProfile(data);
   });
 }
 
-export function validateProfileInput(input: UpdateProfileInput): FieldErrors<"name" | "avatarUrl"> {
+export function validateProfileInput(
+  input: UpdateProfileInput,
+): FieldErrors<"name" | "avatarUrl"> {
   const errors: FieldErrors<"name" | "avatarUrl"> = {};
   if (input.name !== undefined) {
     const name = input.name.trim();
     if (name.length === 0) errors.name = "Enter your name.";
-    else if (name.length > PROFILE_NAME_MAX_LENGTH) errors.name = `Names can be up to ${PROFILE_NAME_MAX_LENGTH} characters.`;
+    else if (name.length > PROFILE_NAME_MAX_LENGTH)
+      errors.name = `Names can be up to ${PROFILE_NAME_MAX_LENGTH} characters.`;
   }
-  if (typeof input.avatarUrl === "string" && (!/^https:\/\/\S+$/.test(input.avatarUrl) || input.avatarUrl.length > 2048)) {
+  if (
+    typeof input.avatarUrl === "string" &&
+    (!/^https:\/\/\S+$/.test(input.avatarUrl) || input.avatarUrl.length > 2048)
+  ) {
     errors.avatarUrl = "Use an image address that starts with https://.";
   }
   return errors;
@@ -63,6 +82,16 @@ export function updateMyProfile(input: UpdateProfileInput): Promise<Profile> {
   });
 }
 
-function toProfile(row: { id: string; full_name: string; avatar_url: string | null; created_at: string }): Profile {
-  return { id: row.id, name: row.full_name, avatarUrl: row.avatar_url, createdAt: row.created_at };
+function toProfile(row: {
+  id: string;
+  full_name: string;
+  avatar_url: string | null;
+  created_at: string;
+}): Profile {
+  return {
+    id: row.id,
+    name: row.full_name,
+    avatarUrl: row.avatar_url,
+    createdAt: row.created_at,
+  };
 }

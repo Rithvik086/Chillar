@@ -1,5 +1,9 @@
 import { MAX_TRANSACTION_PAISE } from "@chillar/core";
-import { invalidFields, serviceCall, type FieldErrors } from "@/services/errors";
+import {
+  invalidFields,
+  serviceCall,
+  type FieldErrors,
+} from "@/services/errors";
 import { assertValidUuid } from "@/services/validation";
 import { supabase } from "@/utils/supabase";
 import type { PaymentRow } from "./payment.repository";
@@ -25,10 +29,14 @@ export function validateSettlementInput(
   input: Pick<CreateSettlementInput, "amountPaise" | "method" | "note">,
 ): FieldErrors<SettlementField> {
   const errors: FieldErrors<SettlementField> = {};
-  if (!Number.isSafeInteger(input.amountPaise) || input.amountPaise <= 0) errors.amount = "Enter an amount greater than zero.";
-  else if (input.amountPaise > MAX_TRANSACTION_PAISE) errors.amount = "The amount can't be more than ₹100 crore.";
-  if (input.method !== undefined && !PAYMENT_METHODS.includes(input.method)) errors.method = "Choose a payment method.";
-  if ((input.note?.length ?? 0) > PAYMENT_NOTE_MAX_LENGTH) errors.note = `Notes can be up to ${PAYMENT_NOTE_MAX_LENGTH} characters.`;
+  if (!Number.isSafeInteger(input.amountPaise) || input.amountPaise <= 0)
+    errors.amount = "Enter an amount greater than zero.";
+  else if (input.amountPaise > MAX_TRANSACTION_PAISE)
+    errors.amount = "The amount can't be more than ₹100 crore.";
+  if (input.method !== undefined && !PAYMENT_METHODS.includes(input.method))
+    errors.method = "Choose a payment method.";
+  if ((input.note?.length ?? 0) > PAYMENT_NOTE_MAX_LENGTH)
+    errors.note = `Notes can be up to ${PAYMENT_NOTE_MAX_LENGTH} characters.`;
   return errors;
 }
 
@@ -36,7 +44,9 @@ export function validateSettlementInput(
  * Records that the signed-in user says they paid someone. It does not move money or prove that any
  * moved, and it does not affect balances until the recipient confirms it.
  */
-export function recordSettlement(input: CreateSettlementInput): Promise<PaymentRow> {
+export function recordSettlement(
+  input: CreateSettlementInput,
+): Promise<PaymentRow> {
   return serviceCall("payment", async () => {
     assertValidUuid(input.groupId, "group ID");
     assertValidUuid(input.toUserId, "recipient");
@@ -73,7 +83,10 @@ export function cancelSettlement(paymentId: string): Promise<PaymentRow> {
   return resolvePayment(paymentId, "cancelled");
 }
 
-function resolvePayment(paymentId: string, status: "confirmed" | "rejected" | "cancelled"): Promise<PaymentRow> {
+function resolvePayment(
+  paymentId: string,
+  status: "confirmed" | "rejected" | "cancelled",
+): Promise<PaymentRow> {
   return serviceCall("payment", async () => {
     assertValidUuid(paymentId, "payment ID");
     const { data, error } = await supabase

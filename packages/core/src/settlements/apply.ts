@@ -1,5 +1,10 @@
 import { InvalidSettlementError } from "../errors";
-import { Paise, addBalance, assertSafePaise, subtractPaise } from "../money/money";
+import {
+  Paise,
+  addBalance,
+  assertSafePaise,
+  subtractPaise,
+} from "../money/money";
 import { Balances, validateBalances } from "../balances/calculate";
 
 export interface ProposedSettlement {

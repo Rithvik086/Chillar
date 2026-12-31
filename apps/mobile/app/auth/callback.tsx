@@ -33,9 +33,16 @@ export default function OAuthCallbackScreen(): ReactElement {
     <SafeAreaView style={styles.container}>
       {errorMessage ? (
         <>
-          <AppText variant="section" style={styles.message}>Sign-in didn't finish</AppText>
-          <AppText tone="muted" style={styles.message}>{errorMessage}</AppText>
-          <Button label="Back to sign in" onPress={() => router.replace("/(auth)/sign-in")} />
+          <AppText variant="section" style={styles.message}>
+            Sign-in didn't finish
+          </AppText>
+          <AppText tone="muted" style={styles.message}>
+            {errorMessage}
+          </AppText>
+          <Button
+            label="Back to sign in"
+            onPress={() => router.replace("/(auth)/sign-in")}
+          />
         </>
       ) : (
         <ActivityIndicator size="large" color={colors.primary} />

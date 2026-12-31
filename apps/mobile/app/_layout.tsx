@@ -10,7 +10,8 @@ import { fontFiles } from "@/shared/theme/fonts";
 export default function RootLayout(): ReactElement {
   const [fontsLoaded, fontError] = useFonts(fontFiles);
   // If the fonts cannot be read, the app still works in the system font.
-  if (!fontsLoaded && !fontError) return <View style={{ flex: 1, backgroundColor: colors.paper }} />;
+  if (!fontsLoaded && !fontError)
+    return <View style={{ flex: 1, backgroundColor: colors.paper }} />;
   return (
     <SafeAreaProvider>
       <AuthProvider>

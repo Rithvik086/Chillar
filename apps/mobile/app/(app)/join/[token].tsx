@@ -5,6 +5,8 @@ import { singleParam } from "@/shared/navigation/params";
 
 /** Opened by invitation links: chillar://join/<token>. */
 export default function JoinFromLinkScreen(): ReactElement {
-  const token = singleParam(useLocalSearchParams<{ token?: string | string[] }>().token);
+  const token = singleParam(
+    useLocalSearchParams<{ token?: string | string[] }>().token,
+  );
   return <JoinGroupScreen key={token} token={token} />;
 }

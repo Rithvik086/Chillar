@@ -8,10 +8,19 @@ import { ScreenHeader } from "@/shared/ui/ScreenHeader";
 export default function CreateGroupScreen(): ReactElement {
   const router = useRouter();
   return (
-    <Screen header={<ScreenHeader title="Create a group" onBack={() => goBack(router)} />}>
+    <Screen
+      header={
+        <ScreenHeader title="Create a group" onBack={() => goBack(router)} />
+      }
+    >
       <CreateGroupForm
         onCancel={() => goBack(router)}
-        onSuccess={(groupId) => router.replace({ pathname: "/(app)/groups/[groupId]", params: { groupId, created: "true" } })}
+        onSuccess={(groupId) =>
+          router.replace({
+            pathname: "/(app)/groups/[groupId]",
+            params: { groupId, created: "true" },
+          })
+        }
       />
     </Screen>
   );

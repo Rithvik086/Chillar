@@ -1,4 +1,5 @@
 # Chillar — UI/UX & Visual Identity Specification
+
 **Version:** 1.0 · **Status:** Proposed design direction · **Audience:** Claude Code / frontend engineers / visual designers
 
 ## 0. Read this first
@@ -25,14 +26,14 @@ The feeling: **nostalgic but not dated; Indian but not clichéd; playful but fin
 
 Visual contrast is essential. Use disciplined, generous modern layouts underneath handmade, expressive focal illustrations. The artwork provides warmth; the grid provides trust.
 
-| Attribute | Aim | Avoid |
-|---|---|---|
-| Personality | Witty, practical, quietly confident | Meme-heavy, infantilizing, preachy |
-| Heritage | Indian vernacular print culture | Generic festival imagery or cultural stereotypes |
-| Typography | Strong display hierarchy, precise numeric values | Decorative fonts everywhere |
-| Product | Honest, clear, accessible | Wealth promises, shaming, artificial urgency |
-| Motion | Crafted, subtle, narrative | Constant bouncing, scroll trapping |
-| Layout | Editorial composition with contrast | Repeating grid of identical rounded SaaS cards |
+| Attribute   | Aim                                              | Avoid                                            |
+| ----------- | ------------------------------------------------ | ------------------------------------------------ |
+| Personality | Witty, practical, quietly confident              | Meme-heavy, infantilizing, preachy               |
+| Heritage    | Indian vernacular print culture                  | Generic festival imagery or cultural stereotypes |
+| Typography  | Strong display hierarchy, precise numeric values | Decorative fonts everywhere                      |
+| Product     | Honest, clear, accessible                        | Wealth promises, shaming, artificial urgency     |
+| Motion      | Crafted, subtle, narrative                       | Constant bouncing, scroll trapping               |
+| Layout      | Editorial composition with contrast              | Repeating grid of identical rounded SaaS cards   |
 
 ### 1.2 Three visual pillars
 
@@ -70,23 +71,23 @@ Logo clear space: at least one coin-dot diameter on all sides. Wordmark height: 
 
 The palette evokes aged paper, vegetable-dye ink, deep green signage, and warm metal.
 
-| Token | Hex | Intended use |
-|---|---|---|
-| paper | #F5EBD7 | Warm marketing background, large editorial areas |
-| canvas | #FBF7EE | App background, light negative space |
-| surface | #FFFDF8 | Elevated panels and form surfaces |
-| ink | #24231F | Primary text, outlines and strong dividers |
-| forest | #244B35 | Primary CTA, wordmark, key brand panels |
-| leaf | #35664A | Secondary green, supporting illustrations |
-| vermilion | #BC4935 | Accent artwork, meaningful attention cues |
-| brass | #E5B849 | Coins, selected artwork, highlights |
-| muted | #605B50 | Secondary copy, chart labels |
-| line | #D8CEBB | Subtle borders and separators |
-| success | #25633E | Positive status on light surfaces |
-| danger | #9E3029 | Destructive action and overspent status |
-| warning-bg | #F8E8BC | Warning background |
-| warning-ink | #704B12 | Warning text |
-| focus | #205B91 | Visible keyboard focus indication |
+| Token       | Hex     | Intended use                                     |
+| ----------- | ------- | ------------------------------------------------ |
+| paper       | #F5EBD7 | Warm marketing background, large editorial areas |
+| canvas      | #FBF7EE | App background, light negative space             |
+| surface     | #FFFDF8 | Elevated panels and form surfaces                |
+| ink         | #24231F | Primary text, outlines and strong dividers       |
+| forest      | #244B35 | Primary CTA, wordmark, key brand panels          |
+| leaf        | #35664A | Secondary green, supporting illustrations        |
+| vermilion   | #BC4935 | Accent artwork, meaningful attention cues        |
+| brass       | #E5B849 | Coins, selected artwork, highlights              |
+| muted       | #605B50 | Secondary copy, chart labels                     |
+| line        | #D8CEBB | Subtle borders and separators                    |
+| success     | #25633E | Positive status on light surfaces                |
+| danger      | #9E3029 | Destructive action and overspent status          |
+| warning-bg  | #F8E8BC | Warning background                               |
+| warning-ink | #704B12 | Warning text                                     |
+| focus       | #205B91 | Visible keyboard focus indication                |
 
 Color balance: ~70% paper/canvas/surface, ~20% ink and forest, ~10% accent. Reserve saturated red/gold primarily for focal artwork, semantic warnings, selected highlights, or intentional section backgrounds. Do not create a rainbow dashboard. Do not use gold as small text on cream. Check contrast rather than assuming any two brand colors work together.
 
@@ -128,7 +129,7 @@ Adapt to the existing styling stack; this is a framework-neutral base.
   --space-8: 64px;
   --space-9: 96px;
   --space-10: 128px;
-  --ease-out: cubic-bezier(.22, 1, .36, 1);
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
 }
 ```
 
@@ -144,18 +145,18 @@ Display typography should echo confident Indian print lettering without borrowin
 
 Use locally bundled/licensed fonts or the project's established font loader. Avoid multiple network font imports and unnecessary weights.
 
-| Role | Desktop size / line-height | Mobile size / line-height | Weight |
-|---|---|---|---|
-| Marketing display H1 | 80–96 px / 0.98–1.06 | 42–52 px / 1.04–1.12 | 800 |
-| Marketing section H2 | 50–64 / 1.06 | 31–40 / 1.12 | 700–800 |
-| Marketing H3 | 24–32 / 1.2 | 22–26 / 1.25 | 700 |
-| Hero lede | 18–20 / 1.6 | 16–18 / 1.55 | 400–500 |
-| UI page title | 30–36 / 1.2 | 26–30 / 1.2 | 700 |
-| UI card title | 16–18 / 1.4 | 16–18 / 1.4 | 600–700 |
-| UI amount (primary) | 36–44 / 1.1 | 30–36 / 1.15 | 700–800 |
-| Body | 16 / 1.6 | 16 / 1.55 | 400–500 |
-| Label / table | 14 / 1.4 | 14 / 1.4 | 500–600 |
-| Caption | 12–13 / 1.45 | 12–13 / 1.45 | 400–500 |
+| Role                 | Desktop size / line-height | Mobile size / line-height | Weight  |
+| -------------------- | -------------------------- | ------------------------- | ------- |
+| Marketing display H1 | 80–96 px / 0.98–1.06       | 42–52 px / 1.04–1.12      | 800     |
+| Marketing section H2 | 50–64 / 1.06               | 31–40 / 1.12              | 700–800 |
+| Marketing H3         | 24–32 / 1.2                | 22–26 / 1.25              | 700     |
+| Hero lede            | 18–20 / 1.6                | 16–18 / 1.55              | 400–500 |
+| UI page title        | 30–36 / 1.2                | 26–30 / 1.2               | 700     |
+| UI card title        | 16–18 / 1.4                | 16–18 / 1.4               | 600–700 |
+| UI amount (primary)  | 36–44 / 1.1                | 30–36 / 1.15              | 700–800 |
+| Body                 | 16 / 1.6                   | 16 / 1.55                 | 400–500 |
+| Label / table        | 14 / 1.4                   | 14 / 1.4                  | 500–600 |
+| Caption              | 12–13 / 1.45               | 12–13 / 1.45              | 400–500 |
 
 Use fluid clamp() sizing between breakpoints, measure with actual fonts, and allow wrapping for translated or longer text. Tighten display tracking moderately (-0.04em to -0.06em); UI labels remain normal. Do not uppercase long text. Currency figures use tabular lining numerals where available. Right-align comparable values; preserve consistent decimal precision.
 
@@ -186,15 +187,15 @@ Create an original illustration of a large, imagined coin-like medallion surroun
 
 ### 5.2 Art asset manifest
 
-| File (proposed) | Use | Composition |
-|---|---|---|
-| hero-bazaar.webp | Landing hero | Oversized original coin stack, wallet, ledger and receipt; strong silhouette |
-| feature-ledger.webp | Spending story | Open illustrated ledger, three graphic tally lines, one ticket |
-| feature-budget.webp | Limits story | A small stack divided into budget compartments, one stamped mark |
-| feature-insights.webp | Insights story | A magnifying glass over an abstract receipt and bar marks |
-| empty-wallet.webp | Empty transactions state | Small folded wallet and a lone coin |
-| coin-mark.svg or equivalent vector | Logo / favicon only | Original simple monoline/solid brand mark |
-| paper-grain.webp | Marketing texture | Seamless, very low-contrast paper grain |
+| File (proposed)                    | Use                      | Composition                                                                  |
+| ---------------------------------- | ------------------------ | ---------------------------------------------------------------------------- |
+| hero-bazaar.webp                   | Landing hero             | Oversized original coin stack, wallet, ledger and receipt; strong silhouette |
+| feature-ledger.webp                | Spending story           | Open illustrated ledger, three graphic tally lines, one ticket               |
+| feature-budget.webp                | Limits story             | A small stack divided into budget compartments, one stamped mark             |
+| feature-insights.webp              | Insights story           | A magnifying glass over an abstract receipt and bar marks                    |
+| empty-wallet.webp                  | Empty transactions state | Small folded wallet and a lone coin                                          |
+| coin-mark.svg or equivalent vector | Logo / favicon only      | Original simple monoline/solid brand mark                                    |
+| paper-grain.webp                   | Marketing texture        | Seamless, very low-contrast paper grain                                      |
 
 Use licensed original assets, an available image-generation workflow, or designer-provided artwork. Do not download an existing brand's illustration and recolor it. If high-quality assets cannot be produced, build a restrained composition with typography and a single clearly labeled temporary placeholder during development; request assets rather than shipping placeholders or substitute emoji art.
 
@@ -213,6 +214,7 @@ For each feature artwork, keep the same style, line thickness, texture and palet
 Use only routes and actions backed by the product. Proposed marketing navigation: Chillar logo → Home, How it works, Features, FAQ if needed, and primary CTA. A separate Sign in link only if auth exists. No fake testimonials, user counts, pricing plans or partner logos. If CTA leads to a waitlist, label it honestly ("Join the waitlist").
 
 Recommended landing order:
+
 1. Header & hero
 2. A real-life spending problem / story
 3. Actual product preview
@@ -236,6 +238,7 @@ At mobile, leave logo and a clearly labeled menu button visible; expanded menu u
 Use a side-by-side editorial composition on a warm paper field. Desktop 12-column grid: headline and copy span 5–6 columns, artwork spans remaining columns. Target hero content height ~560–680 px at 1440 px viewport, adjusted to fit actual content. Hero should visually stand alone above the fold without requiring scrolling to understand the product.
 
 Left:
+
 - H1: "Every rupee has a story." Use a natural 2–3 line wrap, not hard-coded line breaks at all viewports.
 - Lede: "Understand where your money goes, set spending limits, and make everyday spending easier to manage." Only retain capabilities that actually exist.
 - Primary action: "Get started" (or the correct product action).
@@ -243,6 +246,7 @@ Left:
 - No fabricated proof points, promotional badges or tiny uppercase eyebrow.
 
 Right:
+
 - Large original Chillar bazaar artwork; visually weight it toward the center-right.
 - Let the illustrated paper or object contours overlap one adjacent grid boundary within safe bounds for organic composition, not the readable text.
 - Background may include a restrained circular engraving pattern behind the subject, faded at the edges. Use it as part of artwork rather than a separate interactive element.
@@ -318,6 +322,7 @@ Defaults below assume a web app. If the repo is native mobile, carry visual toke
 ## 9. Shell and navigation
 
 Proposed routes, only if product supports them:
+
 - Overview or Home
 - Transactions
 - Budgets
@@ -335,6 +340,7 @@ No duplicate top and side navigation of the same destinations. No fake notificat
 Primary question: **How much have I spent and how much of my budget is left?**
 
 Example at 1440 px desktop:
+
 ```text
 SIDEBAR | Overview                         [ December 2026 v ]  [+ Add]
         | Monthly spending
@@ -352,6 +358,7 @@ SIDEBAR | Overview                         [ December 2026 v ]  [+ Add]
         | +-----------------------------+ +--------------------------+
         | [ Spending over time — chart, if supported                 ]
 ```
+
 Use the same internally consistent totals for mock data: ₹3,200 + ₹1,450 + ₹1,800 + ₹2,000 = ₹8,450; remaining ₹3,550; exact ratio ~70.4%.
 
 - Give spending and remaining budget clear labels; avoid mixing them into a single ambiguous figure.
@@ -364,6 +371,7 @@ Use the same internally consistent totals for mock data: ₹3,200 + ₹1,450 + �
 ## 11. Transactions screen
 
 Header "Transactions", date range, category filter, search when supported, and primary add button. Display transaction rows with:
+
 - Date/time or date grouping
 - Description/merchant
 - Category
@@ -373,6 +381,7 @@ Header "Transactions", date range, category filter, search when supported, and p
 Desktop: semantic table with pagination or accessible paginated list. Mobile: compact list, description/date left and amount right, category secondary. Avoid forcing a 900 px table into phone view. Filters may collapse into a drawer with Apply/Clear buttons; display active filters and result count.
 
 Add/edit transaction form:
+
 - amount (decimal input, currency clearly labeled)
 - type if income is supported
 - category, date, description
@@ -391,6 +400,7 @@ Allow setting/editing real limits with a clear confirmation; don't imply that ex
 ## 13. Insights screen
 
 Show actual trends without fake precision. Primary visuals:
+
 - Spending over time: line or bar chart with visible axes/units, appropriate time interval and labeled totals.
 - Category breakdown: horizontal bars ranked by amount; prefer this over a many-slice donut for readability.
 - Comparison between periods, only if data exists, with clear date range and calculation.
@@ -406,6 +416,7 @@ Onboarding, if needed: a compact sequence leading to first useful state, e.g. se
 ## 15. States and feedback
 
 Every real data surface should account for:
+
 - Loading: quiet skeletons approximating actual layout with accessible status; no indefinite fake loading.
 - First use: one small illustration plus a concrete next step.
 - Empty search/filter: clear filters, no result claim until loaded.
@@ -423,22 +434,22 @@ Sample empty state: "No transactions yet" / "Add your first transaction to start
 
 ## 16. Components
 
-| Component | Specification |
-|---|---|
-| Primary button | Forest bg, paper/white text, 44–48 px minimum height, 16–20 px horizontal padding, 6 px radius; hover darkens, active compresses subtly; visible focus |
-| Secondary button | Transparent or surface bg, 1 px ink/line border, ink text; same height |
-| Text link | Underline on hover or persistent for meaningful inline links; no invisible interaction |
-| Destructive button | danger color, descriptive text; explicit confirmation when needed |
-| Input | Surface bg, 1 px border, 44–48 px min height, label above, helper/error text below; focus ring |
-| Panel | Surface bg, modest radius, 1 px subtle border, padding 16–24 px; minimal shadows |
-| App navigation item | Icon plus text, 44 px target, active state distinct in color/shape and aria-current |
-| Filter chip | 32–40 px visual height with adequate hit area; selected style and accessible pressed state |
-| Status chip | Use for genuine semantic status only; text and color, not decorative badges |
-| Progress bar | 8–12 px high, labeled value, semantic color, rounded edges, sensible overflow behavior |
-| Receipt panel | Marketing-only, paper-like graphic with simple rules, subtotal/total and accessible text |
-| Dialog/drawer | Escape close, focus trap and return, scroll-safe, title/description, visible close button |
-| Icon | Consistent line icon family e.g. Lucide where available, 18–24 px; custom brand art separate |
-| Table/list | Readable header, 12–16 px cell padding, row separators, numeric alignment; keyboard-accessible controls |
+| Component           | Specification                                                                                                                                          |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Primary button      | Forest bg, paper/white text, 44–48 px minimum height, 16–20 px horizontal padding, 6 px radius; hover darkens, active compresses subtly; visible focus |
+| Secondary button    | Transparent or surface bg, 1 px ink/line border, ink text; same height                                                                                 |
+| Text link           | Underline on hover or persistent for meaningful inline links; no invisible interaction                                                                 |
+| Destructive button  | danger color, descriptive text; explicit confirmation when needed                                                                                      |
+| Input               | Surface bg, 1 px border, 44–48 px min height, label above, helper/error text below; focus ring                                                         |
+| Panel               | Surface bg, modest radius, 1 px subtle border, padding 16–24 px; minimal shadows                                                                       |
+| App navigation item | Icon plus text, 44 px target, active state distinct in color/shape and aria-current                                                                    |
+| Filter chip         | 32–40 px visual height with adequate hit area; selected style and accessible pressed state                                                             |
+| Status chip         | Use for genuine semantic status only; text and color, not decorative badges                                                                            |
+| Progress bar        | 8–12 px high, labeled value, semantic color, rounded edges, sensible overflow behavior                                                                 |
+| Receipt panel       | Marketing-only, paper-like graphic with simple rules, subtotal/total and accessible text                                                               |
+| Dialog/drawer       | Escape close, focus trap and return, scroll-safe, title/description, visible close button                                                              |
+| Icon                | Consistent line icon family e.g. Lucide where available, 18–24 px; custom brand art separate                                                           |
+| Table/list          | Readable header, 12–16 px cell padding, row separators, numeric alignment; keyboard-accessible controls                                                |
 
 Interactive states: base, hover, focus-visible, active, disabled, pending, error, selected. Use HTML buttons/links and correct semantics; never make clickable divs behave as unlabelled pseudo-controls. Keep button styles consistent across application.
 
@@ -446,22 +457,23 @@ Interactive states: base, hover, focus-visible, active, disabled, pending, error
 
 Motion is a supporting layer, not the product itself.
 
-| Interaction | Duration | Behavior |
-|---|---|---|
-| Button hover/active | 120–180 ms | Color and subtle 1–2 px shift; only selected landing CTA can depress print shadow |
-| Links/filters | 120–180 ms | Color, underline, selection transition |
-| Dialog/menu | 180–240 ms | Opacity + small transform; no overshoot |
-| Landing entry | 400–650 ms | One-time fade + 8–16 px rise, stagger only related elements |
-| Hero art | 6–10 s, optional | Very gentle single-layer float or rotation; never prevent reading or interaction |
-| Section art reveal | 350–500 ms | Reveal as viewport enters; remain visible afterward |
-| Budget progress | 300–500 ms | Animate from existing value to updated value |
-| Charts | 250–400 ms | Minimal transition, don't replay each time user scrolls |
+| Interaction         | Duration         | Behavior                                                                          |
+| ------------------- | ---------------- | --------------------------------------------------------------------------------- |
+| Button hover/active | 120–180 ms       | Color and subtle 1–2 px shift; only selected landing CTA can depress print shadow |
+| Links/filters       | 120–180 ms       | Color, underline, selection transition                                            |
+| Dialog/menu         | 180–240 ms       | Opacity + small transform; no overshoot                                           |
+| Landing entry       | 400–650 ms       | One-time fade + 8–16 px rise, stagger only related elements                       |
+| Hero art            | 6–10 s, optional | Very gentle single-layer float or rotation; never prevent reading or interaction  |
+| Section art reveal  | 350–500 ms       | Reveal as viewport enters; remain visible afterward                               |
+| Budget progress     | 300–500 ms       | Animate from existing value to updated value                                      |
+| Charts              | 250–400 ms       | Minimal transition, don't replay each time user scrolls                           |
 
 Use CSS transitions/keyframes for basic effects. If the repository already uses an animation library, reuse it; otherwise add one only for meaningful complex choreography. Avoid scroll hijacking, custom cursor replacement, excessive parallax, autoplay video, expensive full-screen particles, layout-shifting animations. Main text and controls must work without animation JavaScript. Under prefers-reduced-motion, remove nonessential animation, scroll choreography and background effects; show final content immediately.
 
 ## 18. Responsive behavior
 
 Test at widths 320, 390, 768, 1024, 1280 and 1440 px (and 1920 if feasible). Breakpoints are proposals; adapt to content first:
+
 - <640 px: 4-column grid, 16 px app / 20 px marketing gutter, stack hero and editorial bands; mobile nav; card content wraps; minimum 44 px touch targets.
 - 640–1023 px: 8 columns and 24 px gutters; show only side-by-side compositions that maintain legibility; adapt sidebar.
 - ≥1024 px: 12 columns, 32+ px gutters, desktop shell, larger hero art.
