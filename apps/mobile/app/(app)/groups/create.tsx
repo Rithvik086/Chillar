@@ -1,20 +1,18 @@
 import { useRouter } from "expo-router";
 import type { ReactElement } from "react";
 import { CreateGroupForm } from "@/features/groups/components/CreateGroupForm";
-import { FormScreen } from "@/shared/components/FormScreen";
-import { useGoBack } from "@/shared/navigation/useGoBack";
+import { goBack } from "@/shared/navigation/goBack";
+import { Screen } from "@/shared/ui/Screen";
+import { ScreenHeader } from "@/shared/ui/ScreenHeader";
 
 export default function CreateGroupScreen(): ReactElement {
   const router = useRouter();
-  const goBack = useGoBack("/(app)/groups");
   return (
-    <FormScreen onBack={goBack} subtitle="Set up a shared space for expenses." title="Create Group">
+    <Screen header={<ScreenHeader title="Create a group" onBack={() => goBack(router)} />}>
       <CreateGroupForm
-        onCancel={goBack}
-        onSuccess={(groupId) =>
-          router.replace({ pathname: "/(app)/groups/[groupId]", params: { groupId, created: "true" } })
-        }
+        onCancel={() => goBack(router)}
+        onSuccess={(groupId) => router.replace({ pathname: "/(app)/groups/[groupId]", params: { groupId, created: "true" } })}
       />
-    </FormScreen>
+    </Screen>
   );
 }

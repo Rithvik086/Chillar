@@ -1,28 +1,26 @@
-import { useLocalSearchParams } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import type { ReactElement } from "react";
 import { useAuth } from "@/auth/AuthProvider";
-import { AddExpenseForm } from "@/features/expenses/components/AddExpenseForm";
-import { fetchGroupMembers } from "@/services/groups/membership.service";
-import { FormScreen } from "@/shared/components/FormScreen";
-import { ResourceStatus } from "@/shared/components/ResourceStatus";
-import { useFocusedResource } from "@/shared/hooks/useFocusedResource";
-import { useGoBack } from "@/shared/navigation/useGoBack";
+import { AddExpenseForm } from "@/features/expenses/AddExpenseForm";
+import { useGroupMembers } from "@/features/groups/hooks/useGroupMembers";
+import { goBack } from "@/shared/navigation/goBack";
+import { singleParam } from "@/shared/navigation/params";
+import { Screen } from "@/shared/ui/Screen";
+import { ScreenHeader } from "@/shared/ui/ScreenHeader";
+import { ErrorState, LoadingState } from "@/shared/ui/States";
 
 export default function AddExpenseScreen(): ReactElement {
   const { user } = useAuth();
-  const { groupId } = useLocalSearchParams<{ groupId: string }>();
-  const goBack = useGoBack(`/(app)/groups/${groupId}`);
-  const members = useFocusedResource(
-    user ? `${user.id}:${groupId}` : undefined,
-    () => fetchGroupMembers(groupId),
-    "Unable to load the group's members.",
-  );
+  const router = useRouter();
+  const groupId = singleParam(useLocalSearchParams<{ groupId?: string | string[] }>().groupId);
+  const { data: members, error, isLoading, refresh } = useGroupMembers(groupId, user?.id);
   return (
-    <FormScreen onBack={goBack} title="Add Expense">
-      <ResourceStatus resource={members} />
-      {members.data && user ? (
-        <AddExpenseForm groupId={groupId} members={members.data} onSaved={goBack} userId={user.id} />
+    <Screen header={<ScreenHeader title="Add an expense" onBack={() => goBack(router)} />}>
+      {isLoading ? <LoadingState label="Loading members" /> : null}
+      {error ? <ErrorState message={error} onRetry={refresh} /> : null}
+      {members && groupId && user ? (
+        <AddExpenseForm groupId={groupId} members={members} userId={user.id} onSaved={() => goBack(router)} />
       ) : null}
-    </FormScreen>
+    </Screen>
   );
 }

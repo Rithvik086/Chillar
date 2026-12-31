@@ -57,9 +57,15 @@ describe("group detail activity mapping", () => {
         updated_at: "2026-01-04T00:00:00Z",
       }],
       userId,
-      new Map([[userId, "Asha"], [otherUserId, "Bob"]]),
     );
-    expect(activities[0]).toMatchObject({ kind: "settlement", detail: "You paid Bob", impactPaise: null, statusLabel: "Pending" });
+    expect(activities[0]).toMatchObject({ kind: "settlement", impactPaise: null, statusLabel: "Pending" });
     expect(activities[1]).toMatchObject({ kind: "expense", voided: true, impactPaise: null, statusLabel: "Voided" });
+  });
+
+  it("names people it knows, and says you for the signed-in user", () => {
+    const paidByOther = { ...expense(), core: { ...expense().core, payers: [{ userId: otherUserId, amountPaid: 1000 }] } } as ReturnType<typeof expense>;
+    const detail = (names?: ReadonlyMap<string, string>) => buildGroupActivities([paidByOther], [], userId, names)[0].detail;
+    expect(detail(new Map([[otherUserId, "Kabir"]]))).toBe("Paid by Kabir");
+    expect(detail()).toBe("Paid by a group member");
   });
 });

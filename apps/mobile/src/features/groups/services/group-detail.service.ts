@@ -13,7 +13,7 @@ export async function fetchGroupDetail(
 ): Promise<GroupDetail> {
   const [group, members, expenses, payments] = await Promise.all([
     fetchGroup(groupId),
-    fetchGroupMembers(groupId, { includeFormer: true }),
+    fetchGroupMembers(groupId),
     fetchGroupExpenses(groupId, { includeVoided: true }),
     fetchGroupPayments(groupId),
   ]);
@@ -24,14 +24,13 @@ export async function fetchGroupDetail(
 
   return {
     group,
-    members: members.filter(({ status }) => status === "active").map(({ userId: id, name, avatarUrl, role }) => ({
+    members: members.map(({ userId: id, name, avatarUrl, role }) => ({
       id,
       name,
       avatarUrl,
       role,
       balance: balanceByUserId.get(id) ?? 0,
     })),
-    names: new Map(members.map(({ userId: id, name }) => [id, name])),
     expenses,
     payments,
     totalExpensesPaise: expenses

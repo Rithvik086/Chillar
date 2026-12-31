@@ -4,6 +4,7 @@ export type DashboardGroup = GroupSummary;
 
 export interface DashboardActivity {
   id: string;
+  kind: "expense" | "payment";
   description: string;
   groupName: string;
   detail: string;

@@ -1,10 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { fetchDashboard } from "@/features/dashboard/services/dashboard.service";
-import { createExpenseSubmission } from "@/features/expenses/utils/create-expense-submission";
 import { fetchGroupDetail } from "@/features/groups/services/group-detail.service";
-import { createGroupSubmission } from "@/features/groups/utils/create-group-submission";
-import { fetchSettleUp } from "@/features/settlements/services/settle-up.service";
 import { fetchActivity, type ActivityEvent } from "@/services/activity/activity.service";
 import { fetchGroupBalances } from "@/services/balances/balance.service";
 import { createExpense, updateExpense, voidExpense } from "@/services/expenses/expense.mutations";
@@ -305,58 +302,5 @@ describe.skipIf(!hasPostgrest)("services against a real API", () => {
     expect(dashboard.groups.find(({ group }) => group.id === groupId)?.balance).toBe(110_500);
     expect(dashboard.activities).toHaveLength(5);
     expect(dashboard.balance).toBe(dashboard.owed - dashboard.owe);
-  });
-
-  it("names people on Home and in the group, and prepares Settle Up", async () => {
-    const groupId = await newGroup(bob, charlie);
-    await simpleExpense(groupId, bob, 900, alice, bob, charlie);
-    expect((await fetchDashboard(alice)).activities[0]).toMatchObject({ detail: "Paid by Bob", amount: -300 });
-
-    expect((await fetchSettleUp(groupId, alice)).recipients).toEqual([
-      { userId: bob, name: "Bob", owed: 300 }, { userId: charlie, name: "Charlie", owed: 0 },
-    ]);
-    const payment = await recordSettlement({ groupId, toUserId: bob, amountPaise: 300, clientRequestId: randomUUID() });
-    expect((await fetchSettleUp(groupId, alice)).waiting.map(({ id }) => id)).toEqual([payment.id]);
-    expect((await as(bob, () => fetchGroupSummaries())).find(({ group }) => group.id === groupId)?.paymentsToConfirm).toBe(1);
-    await as(bob, () => confirmSettlement(payment.id));
-    signIn(alice);
-    expect(await fetchSettleUp(groupId, alice)).toMatchObject({ waiting: [], recipients: [{ owed: 0 }, { owed: 0 }] });
-
-    // The names of people who have left stay readable.
-    await as(alice, () => leaveGroup(groupId));
-    signIn(bob);
-    const detail = await fetchGroupDetail(groupId, bob);
-    expect(detail.names.get(alice)).toBe("Alice");
-    expect(detail.members.map(({ id }) => id)).toEqual([bob, charlie]);
-    expect((await fetchDashboard(bob)).activities.map((activity) => activity.detail)).toContain("Alice paid you");
-  });
-
-  it("saves changed details to the same record after a lost answer", async () => {
-    // The request reaches the database, but the app never hears back.
-    const loseNextAnswer = (name: string): void => {
-      const client = current.client as unknown as { rpc: (...args: unknown[]) => PromiseLike<unknown> };
-      const rpc = client.rpc.bind(client);
-      client.rpc = async (...args) => {
-        const answer = await rpc(...args);
-        if (args[0] !== name) return answer;
-        client.rpc = rpc;
-        return { data: null, error: { code: "", message: "TypeError: Network request failed" } };
-      };
-    };
-
-    const submitGroup = createGroupSubmission(randomUUID());
-    const countBefore = (await fetchGroupSummaries()).length;
-    loseNextAnswer("create_group");
-    await expect(submitGroup({ name: "Gao", type: "trip" })).rejects.toMatchObject({ kind: "network" });
-    const { groupId } = await submitGroup({ name: "Goa", type: "trip" });
-    expect(await fetchGroup(groupId)).toMatchObject({ name: "Goa" });
-    expect(await fetchGroupSummaries()).toHaveLength(countBefore + 1);
-
-    const submitExpense = createExpenseSubmission(groupId, randomUUID());
-    const input = { description: "Taxi", amountPaise: 500, payers: [{ userId: alice, amount: 500 }], split: equally(alice), notes: "" };
-    loseNextAnswer("create_expense_multi");
-    await expect(submitExpense(input)).rejects.toMatchObject({ kind: "network" });
-    await submitExpense({ ...input, amountPaise: 700, payers: [{ userId: alice, amount: 700 }] });
-    expect((await fetchGroupExpenses(groupId)).map(({ core }) => core.totalAmount)).toEqual([700]);
   });
 });

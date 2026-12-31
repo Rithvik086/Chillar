@@ -1,59 +1,67 @@
 import { useRouter } from "expo-router";
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { StyleSheet, View } from "react-native";
 import { useState, type ReactElement } from "react";
 import { useAuth } from "@/auth/AuthProvider";
 import { GroupList } from "@/features/dashboard/components/GroupList";
-import { dashboardColors } from "@/features/dashboard/theme";
 import { useDashboard } from "@/features/dashboard/hooks/useDashboard";
-import { ErrorNotice } from "@/shared/components/ErrorNotice";
-import { BottomNav } from "@/shared/navigation/BottomNav";
+import { AppText } from "@/shared/ui/AppText";
+import { Button } from "@/shared/ui/Button";
+import { Screen } from "@/shared/ui/Screen";
+import { EmptyState, ErrorState, LoadingState } from "@/shared/ui/States";
+import { TextField } from "@/shared/ui/TextField";
 
 export default function GroupsScreen(): ReactElement {
   const { user } = useAuth();
   const router = useRouter();
   const { data, error, isLoading, isRefreshing, refresh } = useDashboard(user?.id);
   const [search, setSearch] = useState("");
-  const visibleGroups = data?.groups.filter(({ group }) =>
-    group.name.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()),
-  ) ?? [];
-  const groupCount = data?.groups.length;
-  const nothingMatches = data !== null && data.groups.length > 0 && visibleGroups.length === 0;
+  const query = search.trim().toLocaleLowerCase();
+  const groups = data?.groups ?? [];
+  const visibleGroups = groups.filter(({ group }) => group.name.toLocaleLowerCase().includes(query));
+  const actions = (
+    <>
+      <Button label="Create group" icon="plus" onPress={() => router.push("/(app)/groups/create")} style={styles.action} />
+      <Button variant="secondary" label="Join with a link" onPress={() => router.push("/(app)/join")} style={styles.action} />
+    </>
+  );
+
   return (
-    <SafeAreaView edges={["top", "left", "right"]} style={styles.container}>
-      <ScrollView
-        contentContainerStyle={styles.content}
-        keyboardShouldPersistTaps="handled"
-        refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={refresh} tintColor={dashboardColors.primary} />}
-      >
-        <View style={styles.header}>
-          <View>
-            <Text style={styles.title}>Groups</Text>
-            {groupCount !== undefined ? <Text style={styles.subtitle}>{groupCount} {groupCount === 1 ? "group" : "groups"}</Text> : null}
+    <Screen tab="groups" refreshing={isRefreshing} onRefresh={refresh}>
+      <AppText variant="title">Groups</AppText>
+      {isLoading ? <LoadingState label="Loading your groups" summary={false} rows={5} /> : null}
+      {error ? <ErrorState message={error} onRetry={refresh} /> : null}
+      {data && groups.length === 0 ? (
+        <EmptyState picture="groups" title="No groups yet" message="Make a group for a trip, a flat or a regular dinner table, or join one with a link.">
+          {actions}
+        </EmptyState>
+      ) : null}
+      {groups.length > 0 ? (
+        <>
+          <View style={styles.actions}>{actions}</View>
+          <View style={styles.list}>
+            <TextField label="Search groups" hideLabel value={search} onChangeText={setSearch} placeholder="Search groups" returnKeyType="search" autoCorrect={false} />
+            <AppText variant="caption" tone="muted" accessibilityLiveRegion="polite">
+              {query ? `${visibleGroups.length} of ${groups.length}` : groups.length} {groups.length === 1 ? "group" : "groups"}
+            </AppText>
+            {visibleGroups.length > 0 ? (
+              <GroupList
+                groups={visibleGroups}
+                onGroupPress={(groupId) => router.push({ pathname: "/(app)/groups/[groupId]", params: { groupId } })}
+              />
+            ) : (
+              <EmptyState title="No group by that name" message={`Nothing matches “${search.trim()}”.`}>
+                <Button variant="secondary" label="Clear search" onPress={() => setSearch("")} />
+              </EmptyState>
+            )}
           </View>
-          <Pressable accessibilityRole="button" onPress={() => router.push("/(app)/groups/create")} style={styles.create}>
-            <Text style={styles.createText}>Create Group</Text>
-          </Pressable>
-        </View>
-        <TextInput value={search} onChangeText={setSearch} placeholder="Search groups" placeholderTextColor={dashboardColors.muted} style={styles.search} />
-        {isLoading ? <ActivityIndicator color={dashboardColors.primary} /> : null}
-        {error ? <ErrorNotice error={error} onRetry={refresh} /> : null}
-        {nothingMatches ? <Text style={styles.noMatch}>No groups match “{search.trim()}”.</Text> : null}
-        {data && !nothingMatches ? <GroupList groups={visibleGroups} onGroupPress={(groupId) => router.push({ pathname: "/(app)/groups/[groupId]", params: { groupId } })} onCreate={() => router.push("/(app)/groups/create")} /> : null}
-      </ScrollView>
-      <BottomNav active="groups" />
-    </SafeAreaView>
+        </>
+      ) : null}
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: dashboardColors.background },
-  content: { padding: 16, paddingBottom: 20, gap: 8 },
-  header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 4 },
-  title: { color: dashboardColors.text, fontSize: 28, fontWeight: "700" },
-  subtitle: { color: dashboardColors.secondary, fontSize: 15, marginTop: 2 },
-  create: { minHeight: 42, paddingHorizontal: 13, alignItems: "center", justifyContent: "center", borderRadius: 8, backgroundColor: dashboardColors.primary },
-  createText: { color: dashboardColors.surface, fontSize: 13, fontWeight: "700" },
-  search: { minHeight: 46, paddingHorizontal: 13, borderWidth: 1, borderColor: dashboardColors.border, borderRadius: 8, color: dashboardColors.text, backgroundColor: dashboardColors.surface, marginBottom: 4 },
-  noMatch: { color: dashboardColors.secondary, paddingVertical: 12 },
+  actions: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
+  action: { flexGrow: 1, flexBasis: 140 },
+  list: { gap: 10 },
 });

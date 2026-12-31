@@ -2,11 +2,9 @@ import { expenseImpactForUser, paymentImpactForUser } from "@/services/balances/
 import { fetchExpensePage } from "@/services/expenses/expense.repository";
 import { fetchGroupSummaries } from "@/services/groups/group.service";
 import { compareNewestFirst } from "@/services/pagination";
-import { fetchProfileNames } from "@/services/profiles/profile.service";
 import { fetchPaymentPage } from "@/services/settlements/payment.repository";
 import type { DashboardActivity, DashboardData } from "@/features/dashboard/types/dashboard.types";
 import { calculateDashboardTotals } from "@/features/dashboard/utils/dashboard.calculations";
-import { describePayers, describePayment } from "@/shared/utils/transaction-text";
 
 const RECENT_ACTIVITY_LIMIT = 5;
 
@@ -20,26 +18,23 @@ export async function fetchDashboard(userId: string): Promise<DashboardData> {
     fetchPaymentPage(groupIds, { limit: RECENT_ACTIVITY_LIMIT, status: "confirmed" }),
   ]);
 
-  const names = await fetchProfileNames([
-    ...expenses.items.flatMap((expense) => expense.core.payers.map((payer) => payer.userId)),
-    ...payments.items.flatMap((payment) => [payment.from_user_id, payment.to_user_id]),
-  ]);
-
   const activities = [
     ...expenses.items.map((expense) => ({
       id: `expense-${expense.id}`,
+      kind: "expense" as const,
       groupId: expense.groupId,
       createdAt: expense.createdAt,
       description: expense.description,
-      detail: describePayers(expense.core.payers, userId, names),
+      detail: `Paid by ${expense.core.payers.some((payer) => payer.userId === userId) ? "you" : "a group member"}`,
       amount: expenseImpactForUser(expense, userId),
     })),
     ...payments.items.map((payment) => ({
       id: `payment-${payment.id}`,
+      kind: "payment" as const,
       groupId: payment.group_id,
       createdAt: payment.created_at,
-      description: payment.note?.trim() || "Settlement",
-      detail: describePayment(payment, userId, names),
+      description: payment.note?.trim() || "Payment",
+      detail: `Recorded by ${payment.created_by === userId ? "you" : "a group member"}`,
       amount: paymentImpactForUser(payment, userId),
     })),
   ].sort(compareNewestFirst);

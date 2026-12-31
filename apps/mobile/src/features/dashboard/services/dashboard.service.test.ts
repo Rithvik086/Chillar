@@ -1,18 +1,16 @@
 import { describe, expect, it, vi } from "vitest";
-import { formatDate, formatRupees } from "@/features/dashboard/utils/dashboard.formatters";
+import { formatRupees } from "@/shared/format";
 import { calculateDashboardTotals } from "@/features/dashboard/utils/dashboard.calculations";
 import { fetchDashboard } from "./dashboard.service";
 
-const { fetchGroupSummaries, fetchExpensePage, fetchPaymentPage, fetchProfileNames } = vi.hoisted(() => ({
+const { fetchGroupSummaries, fetchExpensePage, fetchPaymentPage } = vi.hoisted(() => ({
   fetchGroupSummaries: vi.fn(),
   fetchExpensePage: vi.fn(),
   fetchPaymentPage: vi.fn(),
-  fetchProfileNames: vi.fn(),
 }));
 vi.mock("@/services/groups/group.service", () => ({ fetchGroupSummaries }));
 vi.mock("@/services/expenses/expense.repository", () => ({ fetchExpensePage }));
 vi.mock("@/services/settlements/payment.repository", () => ({ fetchPaymentPage }));
-vi.mock("@/services/profiles/profile.service", () => ({ fetchProfileNames }));
 vi.mock("@/utils/supabase", () => ({ supabase: {} }));
 
 const me = "11111111-1111-4111-8111-111111111111";
@@ -65,8 +63,6 @@ describe("fetchDashboard", () => {
       payment(trip, asha, ravi, 50, "confirmed", "2026-01-02"),
     ] });
 
-    fetchProfileNames.mockResolvedValue(new Map([[me, "Meera"], [asha, "Asha"], [ravi, "Ravi"]]));
-
     const dashboard = await fetchDashboard(me);
 
     expect(dashboard).toMatchObject({ balance: -200, owe: 500, owed: 300 });
@@ -74,19 +70,8 @@ describe("fetchDashboard", () => {
     expect(dashboard.activities.map(({ amount, groupName }) => [amount, groupName])).toEqual([
       [200, "Home"], [1000, "Trip"], [-1000, "Trip"], [-700, "Home"], [0, "Trip"],
     ]);
-    expect(dashboard.activities.map(({ detail }) => detail)).toEqual([
-      "You paid Ravi", "Paid by you", "Paid by Asha", "Paid by Ravi", "Asha paid Ravi",
-    ]);
     expect(fetchExpensePage).toHaveBeenCalledWith([trip, home], { limit: 5 });
     expect(fetchPaymentPage).toHaveBeenCalledWith([trip, home], { limit: 5, status: "confirmed" });
-  });
-});
-
-describe("formatDate", () => {
-  it("shows the year only for other years", () => {
-    const now = new Date("2026-06-15T12:00:00Z");
-    expect(formatDate("2026-03-04T10:00:00Z", now)).toBe("4 Mar");
-    expect(formatDate("2025-03-04T10:00:00Z", now)).toBe("4 Mar 2025");
   });
 });
 

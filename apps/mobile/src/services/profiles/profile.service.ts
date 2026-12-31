@@ -63,17 +63,6 @@ export function updateMyProfile(input: UpdateProfileInput): Promise<Profile> {
   });
 }
 
-/** Names by user ID, for people who share a group with the signed-in user. Others are left out. */
-export function fetchProfileNames(userIds: readonly string[]): Promise<Map<string, string>> {
-  return serviceCall("profile", async () => {
-    const ids = [...new Set(userIds)];
-    if (ids.length === 0) return new Map();
-    const { data, error } = await supabase.from("profiles").select("id, full_name").in("id", ids);
-    if (error) throw error;
-    return new Map(data.map((row) => [row.id, row.full_name]));
-  });
-}
-
 function toProfile(row: { id: string; full_name: string; avatar_url: string | null; created_at: string }): Profile {
   return { id: row.id, name: row.full_name, avatarUrl: row.avatar_url, createdAt: row.created_at };
 }

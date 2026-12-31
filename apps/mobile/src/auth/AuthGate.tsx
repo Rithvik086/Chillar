@@ -2,6 +2,7 @@ import { Redirect, Stack, useSegments } from "expo-router";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import type { ReactElement } from "react";
+import { colors } from "@/shared/theme";
 import { useAuth } from "./AuthProvider";
 
 export function AuthGate(): ReactElement {
@@ -14,7 +15,7 @@ export function AuthGate(): ReactElement {
   if (isLoading) {
     return <SafeAreaView style={styles.loading}>
       <View style={styles.loadingContent}>
-        <ActivityIndicator size="large" color="#2563eb" />
+        <ActivityIndicator size="large" color={colors.primary} />
       </View>
     </SafeAreaView>;
   }
@@ -28,7 +29,7 @@ export function AuthGate(): ReactElement {
 const styles = StyleSheet.create({
   loading: {
     flex: 1,
-    backgroundColor: "#f8fafc",
+    backgroundColor: colors.paper,
   },
   loadingContent: {
     flex: 1,
