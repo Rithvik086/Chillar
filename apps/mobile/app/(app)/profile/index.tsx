@@ -2,19 +2,21 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import type { ReactElement } from "react";
 import { useAuth } from "@/auth/AuthProvider";
+import { BottomNav } from "@/shared/navigation/BottomNav";
 
 export default function ProfileScreen(): ReactElement {
   const { signOut, user } = useAuth();
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView edges={["top", "left", "right"]} style={styles.container}>
       <View style={styles.content}>
         <Text style={styles.title}>Profile</Text>
         <Text style={styles.email}>{user?.email ?? "No email available"}</Text>
-        <Pressable onPress={signOut} style={styles.button}>
+        <Pressable accessibilityRole="button" onPress={signOut} style={styles.button}>
           <Text style={styles.buttonText}>Log out</Text>
         </Pressable>
       </View>
+      <BottomNav active="profile" />
     </SafeAreaView>
   );
 }

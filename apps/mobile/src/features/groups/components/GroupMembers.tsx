@@ -1,30 +1,39 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import type { ReactElement } from "react";
-import { dashboardColors } from "@/features/dashboard/theme";
+import { useState, type ReactElement } from "react";
+import { balanceColor, dashboardColors } from "@/features/dashboard/theme";
 import {
   formatRupees,
   initials,
 } from "@/features/dashboard/utils/dashboard.formatters";
 import type { GroupMember } from "@/features/groups/types/group-detail.types";
 
+const COLLAPSED_COUNT = 5;
+
 export function GroupMembers({
   members,
-  onViewAll,
 }: {
   members: readonly GroupMember[];
-  onViewAll?: () => void;
 }): ReactElement {
+  const [showsAll, setShowsAll] = useState(false);
+  const visible = showsAll ? members : members.slice(0, COLLAPSED_COUNT);
   return (
     <View style={styles.section}>
       <View style={styles.heading}>
         <Text style={styles.title}>Members</Text>
-        {onViewAll ? (
-          <Pressable onPress={onViewAll}>
-            <Text style={styles.link}>View all</Text>
+        {members.length > COLLAPSED_COUNT ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ expanded: showsAll }}
+            hitSlop={12}
+            onPress={() => setShowsAll((current) => !current)}
+          >
+            <Text style={styles.link}>
+              {showsAll ? "Show less" : `View all ${members.length}`}
+            </Text>
           </Pressable>
         ) : null}
       </View>
-      {members.slice(0, 5).map((member) => (
+      {visible.map((member) => (
         <View key={member.id} style={styles.row}>
           <View style={styles.avatar}>
             <Text style={styles.avatarText}>
@@ -40,17 +49,12 @@ export function GroupMembers({
           <Text
             style={[
               styles.balance,
-              {
-                color:
-                  member.balance >= 0
-                    ? dashboardColors.positive
-                    : dashboardColors.negative,
-              },
+              { color: balanceColor(member.balance) },
             ]}
           >
             {member.balance === 0
               ? "Settled"
-              : `${member.balance > 0 ? "+" : "-"}${formatRupees(Math.abs(member.balance))}`}
+              : formatRupees(member.balance, true)}
           </Text>
         </View>
       ))}

@@ -1,5 +1,6 @@
 import { useRouter } from "expo-router";
 import { Pressable, StyleSheet, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { ReactElement } from "react";
 import { dashboardColors } from "@/features/dashboard/theme";
 
@@ -11,8 +12,10 @@ const TAB_ROUTES = {
   profile: "/(app)/profile",
 } as const;
 
+/** Goes below the scrolling content. Covers the bottom inset, so the screen must not pad it too. */
 export function BottomNav({ active }: { active: Tab }): ReactElement {
   const router = useRouter();
+  const { bottom } = useSafeAreaInsets();
 
   function open(tab: Tab): void {
     if (tab === active) return;
@@ -35,7 +38,7 @@ export function BottomNav({ active }: { active: Tab }): ReactElement {
   );
 
   return (
-    <View style={styles.nav}>
+    <View style={[styles.nav, { paddingBottom: bottom }]}>
       {item("home", "⌂", "Home")}
       {item("groups", "♧", "Groups")}
       <View
@@ -54,11 +57,6 @@ export function BottomNav({ active }: { active: Tab }): ReactElement {
 
 const styles = StyleSheet.create({
   nav: {
-    position: "absolute",
-    bottom: 0,
-    left: 0,
-    right: 0,
-    height: 72,
     flexDirection: "row",
     justifyContent: "space-around",
     alignItems: "center",
@@ -70,6 +68,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     minWidth: 64,
+    minHeight: 72,
     gap: 2,
   },
   disabled: { opacity: 0.4 },

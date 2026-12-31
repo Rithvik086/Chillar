@@ -17,6 +17,7 @@ import { RecentActivity } from "@/features/dashboard/components/RecentActivity";
 import { useDashboard } from "@/features/dashboard/hooks/useDashboard";
 import { dashboardColors } from "@/features/dashboard/theme";
 import { firstName, greeting } from "@/features/dashboard/utils/dashboard.formatters";
+import { ErrorNotice } from "@/shared/components/ErrorNotice";
 import { BottomNav } from "@/shared/navigation/BottomNav";
 
 export default function AppHomeScreen(): ReactElement {
@@ -30,7 +31,7 @@ export default function AppHomeScreen(): ReactElement {
   );
 
   return (
-    <SafeAreaView style={styles.safeArea}>
+    <SafeAreaView edges={["top", "left", "right"]} style={styles.safeArea}>
       <DashboardHeader displayName={displayName} />
       <ScrollView
         contentContainerStyle={styles.content}
@@ -54,19 +55,8 @@ export default function AppHomeScreen(): ReactElement {
             <Text style={styles.stateText}>Loading your balances...</Text>
           </View>
         ) : null}
-        {error ? (
-          <View style={styles.error}>
-            <Text style={styles.errorText}>{error}</Text>
-            <Text
-              onPress={refresh}
-              accessibilityRole="button"
-              style={styles.retry}
-            >
-              Retry
-            </Text>
-          </View>
-        ) : null}
-        {!isLoading && !error && data ? (
+        {error ? <ErrorNotice error={error} onRetry={refresh} /> : null}
+        {data ? (
           <>
             <BalanceSummary
               balance={data.balance}
@@ -94,19 +84,10 @@ export default function AppHomeScreen(): ReactElement {
 
 const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: dashboardColors.background },
-  content: { padding: 16, paddingBottom: 92, gap: 12 },
+  content: { padding: 16, paddingBottom: 20, gap: 12 },
   welcome: { paddingVertical: 4 },
   brand: { color: dashboardColors.text, fontSize: 20, fontWeight: "700" },
   greeting: { color: dashboardColors.secondary, fontSize: 16, marginTop: 2 },
   state: { alignItems: "center", paddingVertical: 48, gap: 10 },
   stateText: { color: dashboardColors.secondary },
-  error: {
-    padding: 14,
-    borderRadius: 8,
-    backgroundColor: "#FEF2F2",
-    borderWidth: 1,
-    borderColor: "#FECACA",
-  },
-  errorText: { color: dashboardColors.negative, fontSize: 14 },
-  retry: { color: dashboardColors.primary, fontWeight: "700", marginTop: 8 },
 });

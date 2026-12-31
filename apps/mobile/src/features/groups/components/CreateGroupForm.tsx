@@ -5,6 +5,7 @@ import { useCreateGroup } from "@/features/groups/hooks/useCreateGroup";
 import { validateGroupInput } from "@/services/groups/group.validation";
 import type { GroupDetailsInput, GroupType } from "@/services/groups/group.types";
 import { GroupTypeSelector } from "@/features/groups/components/GroupTypeSelector";
+import { ErrorNotice } from "@/shared/components/ErrorNotice";
 
 export function CreateGroupForm({ onSuccess, onCancel }: { onSuccess: (groupId: string) => void; onCancel: () => void }): ReactElement {
   const [name, setName] = useState("");
@@ -40,7 +41,7 @@ export function CreateGroupForm({ onSuccess, onCancel }: { onSuccess: (groupId: 
         <Text style={styles.label}>Group type</Text>
         <GroupTypeSelector value={type} onChange={setType} />
       </View>
-      {error ? <View style={styles.error}><Text style={styles.errorText}>{error}</Text></View> : null}
+      {error ? <ErrorNotice error={error} /> : null}
       <View style={styles.actions}>
         <Pressable accessibilityRole="button" onPress={onCancel} disabled={isSubmitting} style={styles.cancel}><Text style={styles.cancelText}>Cancel</Text></Pressable>
         <Pressable accessibilityRole="button" onPress={() => void handleSubmit()} disabled={isSubmitting} style={[styles.submit, isSubmitting && styles.disabled]}><Text style={styles.submitText}>{isSubmitting ? "Creating..." : "Create Group"}</Text></Pressable>
@@ -58,8 +59,6 @@ const styles = StyleSheet.create({
   invalid: { borderColor: dashboardColors.negative },
   counter: { color: dashboardColors.muted, fontSize: 11, textAlign: "right", marginTop: 4 },
   fieldError: { color: dashboardColors.negative, fontSize: 12, marginTop: 4 },
-  error: { padding: 12, borderWidth: 1, borderColor: "#FECACA", borderRadius: 8, backgroundColor: "#FEF2F2" },
-  errorText: { color: dashboardColors.negative, lineHeight: 19 },
   actions: { flexDirection: "row", gap: 10, marginTop: 4 },
   cancel: { flex: 1, minHeight: 48, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: dashboardColors.border, borderRadius: 8, backgroundColor: dashboardColors.surface },
   cancelText: { color: dashboardColors.secondary, fontWeight: "700" },

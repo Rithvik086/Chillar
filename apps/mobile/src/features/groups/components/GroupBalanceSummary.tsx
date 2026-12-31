@@ -1,6 +1,6 @@
 import { StyleSheet, Text, View } from "react-native";
 import type { ReactElement } from "react";
-import { dashboardColors } from "@/features/dashboard/theme";
+import { balanceColor, dashboardColors } from "@/features/dashboard/theme";
 import { formatRupees } from "@/features/dashboard/utils/dashboard.formatters";
 
 export function GroupBalanceSummary({
@@ -10,7 +10,6 @@ export function GroupBalanceSummary({
   totalExpensesPaise: number;
   balancePaise: number;
 }): ReactElement {
-  const owed = balancePaise >= 0;
   return (
     <View style={styles.card}>
       <Text style={styles.label}>Total group expenses</Text>
@@ -18,13 +17,13 @@ export function GroupBalanceSummary({
       <View style={styles.divider} />
       <Text style={styles.label}>{balancePaise === 0
           ? "You're settled up"
-          : owed
+          : balancePaise > 0
             ? "You're owed"
             : "You owe"}</Text>
       <Text
         style={[
           styles.balance,
-          { color: owed ? dashboardColors.positive : dashboardColors.negative },
+          { color: balanceColor(balancePaise) },
         ]}
       >
         {formatRupees(Math.abs(balancePaise))}

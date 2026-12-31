@@ -4,8 +4,15 @@ export function formatRupees(paise: number, withSign = false): string {
   return formatPaise(paise, { signed: withSign });
 }
 
-export function formatDate(value: string): string {
-  return new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short" }).format(new Date(value));
+/** Shows the year only when it is not the current one. */
+export function formatDate(value: string, now: Date = new Date()): string {
+  const date = new Date(value);
+  const year = date.getFullYear() === now.getFullYear() ? undefined : "numeric";
+  return new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", year }).format(date);
+}
+
+export function memberCountLabel(count: number): string {
+  return `${count} ${count === 1 ? "member" : "members"}`;
 }
 
 export function greeting(hour: number): string {

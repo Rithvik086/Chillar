@@ -1,7 +1,7 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import type { ReactElement } from "react";
 import { dashboardColors } from "@/features/dashboard/theme";
-import { initials } from "@/features/dashboard/utils/dashboard.formatters";
+import { initials, memberCountLabel } from "@/features/dashboard/utils/dashboard.formatters";
 
 export function GroupHeader({
   name,
@@ -32,7 +32,7 @@ export function GroupHeader({
           {name}
         </Text>
         <Text style={styles.meta}>
-          {memberCount} {memberCount === 1 ? "member" : "members"}
+          {memberCountLabel(memberCount)}
         </Text>
       </View>
       <Pressable

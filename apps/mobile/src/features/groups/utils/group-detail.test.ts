@@ -57,8 +57,9 @@ describe("group detail activity mapping", () => {
         updated_at: "2026-01-04T00:00:00Z",
       }],
       userId,
+      new Map([[userId, "Asha"], [otherUserId, "Bob"]]),
     );
-    expect(activities[0]).toMatchObject({ kind: "settlement", impactPaise: null, statusLabel: "Pending" });
+    expect(activities[0]).toMatchObject({ kind: "settlement", detail: "You paid Bob", impactPaise: null, statusLabel: "Pending" });
     expect(activities[1]).toMatchObject({ kind: "expense", voided: true, impactPaise: null, statusLabel: "Voided" });
   });
 });

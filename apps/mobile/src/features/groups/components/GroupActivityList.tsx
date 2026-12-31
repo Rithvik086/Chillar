@@ -1,6 +1,6 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import type { ReactElement } from "react";
-import { dashboardColors } from "@/features/dashboard/theme";
+import { balanceColor, dashboardColors } from "@/features/dashboard/theme";
 import {
   formatDate,
   formatRupees,
@@ -72,16 +72,10 @@ export function GroupActivityList({
                 <Text
                   style={[
                     styles.impact,
-                    {
-                      color:
-                        activity.impactPaise >= 0
-                          ? dashboardColors.positive
-                          : dashboardColors.negative,
-                    },
+                    { color: balanceColor(activity.impactPaise) },
                   ]}
                 >
-                  {activity.impactPaise >= 0 ? "+" : "-"}
-                  {formatRupees(Math.abs(activity.impactPaise))}
+                  {formatRupees(activity.impactPaise, true)}
                 </Text>
               ) : null}
             </View>

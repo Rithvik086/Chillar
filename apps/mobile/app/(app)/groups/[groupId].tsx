@@ -3,6 +3,7 @@ import { useEffect, useState, type ReactElement } from "react";
 import {
   ActivityIndicator,
   Alert,
+  Pressable,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -19,10 +20,14 @@ import { GroupHeader } from "@/features/groups/components/GroupHeader";
 import { GroupMembers } from "@/features/groups/components/GroupMembers";
 import { useGroupDetail } from "@/features/groups/hooks/useGroupDetail";
 import { buildGroupActivities } from "@/features/groups/utils/group-detail";
+import { PendingPayments } from "@/features/settlements/components/PendingPayments";
+import { ErrorNotice } from "@/shared/components/ErrorNotice";
+import { useGoBack } from "@/shared/navigation/useGoBack";
 
 export default function GroupDetailScreen(): ReactElement {
   const { user } = useAuth();
   const router = useRouter();
+  const goBack = useGoBack("/(app)/groups");
   const params = useLocalSearchParams<{ groupId?: string | string[]; created?: string | string[] }>();
   const groupId = Array.isArray(params.groupId)
     ? params.groupId[0]
@@ -31,47 +36,48 @@ export default function GroupDetailScreen(): ReactElement {
   const [filter, setFilter] = useState<"all" | "expense" | "settlement">("all");
   useEffect(() => {
     if (params.created === "true" || (Array.isArray(params.created) && params.created[0] === "true")) {
-      Alert.alert("Group created", "Your group is ready. Add an expense when you are ready.");
+      Alert.alert("Group created", "Your group is ready.");
     }
   }, [params.created]);
 
-  if (isLoading) {
+  if (isLoading || (!data && isRefreshing)) {
     return (
-      <StateScreen>
+      <StateScreen onBack={goBack}>
         <ActivityIndicator color={dashboardColors.primary} />
         <Text style={styles.stateText}>Loading group...</Text>
       </StateScreen>
     );
   }
-  if (error || !data) {
+  if (!data) {
     return (
-      <StateScreen>
+      <StateScreen onBack={goBack}>
         <Text style={styles.errorTitle}>Group unavailable</Text>
-        <Text style={styles.stateText}>
-          {error ?? "This group could not be loaded."}
-        </Text>
-        <Text
-          accessibilityRole="button"
-          onPress={() => router.back()}
-          style={styles.link}
-        >
-          Go back
-        </Text>
+        <ErrorNotice
+          error={error ?? { message: "This group could not be loaded.", kind: "unexpected" }}
+          onRetry={refresh}
+        />
       </StateScreen>
     );
   }
 
+  const { group } = data;
+  const isArchived = group.archivedAt !== null;
+  const addExpense = (): void =>
+    router.push({ pathname: "/(app)/groups/[groupId]/add-expense", params: { groupId: group.id } });
+  const settleUp = (): void =>
+    router.push({ pathname: "/(app)/groups/[groupId]/settle-up", params: { groupId: group.id } });
   const activities = buildGroupActivities(
     data.expenses,
     data.payments,
     user?.id ?? "",
+    data.names,
   );
   return (
     <SafeAreaView style={styles.safeArea}>
       <GroupHeader
-        name={data.group.name}
+        name={group.name}
         memberCount={data.members.length}
-        onBack={() => router.back()}
+        onBack={goBack}
         onOptions={() =>
           Alert.alert(
             "Group options",
@@ -89,37 +95,24 @@ export default function GroupDetailScreen(): ReactElement {
           />
         }
       >
+        {error ? <ErrorNotice error={error} onRetry={refresh} /> : null}
         <GroupBalanceSummary
           totalExpensesPaise={data.totalExpensesPaise}
           balancePaise={data.userBalancePaise}
         />
-        <GroupActionButtons
-          onAddExpense={() =>
-            Alert.alert(
-              "Add Expense",
-              "The group-specific expense form will be connected in the next phase.",
-            )
-          }
-          onSettleUp={() =>
-            Alert.alert(
-              "Settle Up",
-              "The group-specific settlement form will be connected in the next phase.",
-            )
-          }
+        {isArchived ? (
+          <Text style={styles.emptyText}>This group is archived, so it can't be changed.</Text>
+        ) : (
+          <GroupActionButtons onAddExpense={addExpense} onSettleUp={settleUp} />
+        )}
+        <PendingPayments
+          payments={data.payments}
+          userId={user?.id ?? ""}
+          names={data.names}
+          onChanged={refresh}
         />
-        <GroupMembers
-          members={data.members}
-          onViewAll={
-            data.members.length > 5
-              ? () =>
-                  Alert.alert(
-                    "Members",
-                    `${data.members.length} active members are in this group.`,
-                  )
-              : undefined
-          }
-        />
-        {data.expenses.length === 0 && data.payments.length === 0 ? (
+        <GroupMembers members={data.members} />
+        {!isArchived && data.expenses.length === 0 && data.payments.length === 0 ? (
           <View style={styles.empty}>
             <Text style={styles.emptyTitle}>
               Ready for your first shared expense?
@@ -129,12 +122,7 @@ export default function GroupDetailScreen(): ReactElement {
             </Text>
             <Text
               accessibilityRole="button"
-              onPress={() =>
-                Alert.alert(
-                  "Add Expense",
-                  "The group-specific expense form will be connected in the next phase.",
-                )
-              }
+              onPress={addExpense}
               style={styles.link}
             >
               Add your first expense
@@ -153,12 +141,19 @@ export default function GroupDetailScreen(): ReactElement {
 
 function StateScreen({
   children,
+  onBack,
 }: {
   children: ReactElement | ReactElement[];
+  onBack: () => void;
 }): ReactElement {
   return (
-    <SafeAreaView style={styles.state}>
-      <View style={styles.stateContent}>{children}</View>
+    <SafeAreaView style={styles.safeArea}>
+      <Pressable accessibilityRole="button" onPress={onBack} style={styles.back}>
+        <Text style={styles.link}>‹ Back</Text>
+      </Pressable>
+      <View style={styles.state}>
+        <View style={styles.stateContent}>{children}</View>
+      </View>
     </SafeAreaView>
   );
 }
@@ -171,8 +166,8 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     padding: 24,
-    backgroundColor: dashboardColors.background,
   },
+  back: { alignSelf: "flex-start", minHeight: 44, justifyContent: "center", paddingHorizontal: 16 },
   stateContent: { alignItems: "center", gap: 10, maxWidth: 320 },
   stateText: {
     color: dashboardColors.secondary,

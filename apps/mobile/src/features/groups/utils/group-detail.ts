@@ -2,6 +2,7 @@ import { expenseImpactForUser, paymentImpactForUser } from "@/services/balances/
 import type { ExpenseReadModel } from "@/services/expenses/expense.types";
 import { compareNewestFirst } from "@/services/pagination";
 import type { PaymentRow } from "@/services/settlements/payment.repository";
+import { describePayers, describePayment, type NamesById } from "@/shared/utils/transaction-text";
 import type { GroupActivity } from "@/features/groups/types/group-detail.types";
 
 const PAYMENT_STATUS_LABELS: Record<string, string> = {
@@ -14,6 +15,7 @@ export function buildGroupActivities(
   expenses: readonly ExpenseReadModel[],
   payments: readonly PaymentRow[],
   userId: string,
+  names: NamesById,
 ): GroupActivity[] {
   return [
     ...expenses.map((expense) => {
@@ -22,7 +24,7 @@ export function buildGroupActivities(
         id: `expense-${expense.id}`,
         kind: "expense" as const,
         description: expense.description,
-        detail: `Paid by ${expense.core.payers.length > 1 ? "multiple people" : expense.core.payers[0]?.userId === userId ? "you" : "a group member"}`,
+        detail: describePayers(expense.core.payers, userId, names),
         createdAt: expense.createdAt,
         amountPaise: expense.core.totalAmount,
         impactPaise: voided ? null : expenseImpactForUser(expense, userId),
@@ -34,7 +36,7 @@ export function buildGroupActivities(
       id: `payment-${payment.id}`,
       kind: "settlement" as const,
       description: payment.note?.trim() || "Settlement",
-      detail: `Initiated by ${payment.created_by === userId ? "you" : "a group member"}`,
+      detail: describePayment(payment, userId, names),
       createdAt: payment.created_at,
       amountPaise: payment.amount_paise,
       impactPaise: payment.status === "confirmed" ? paymentImpactForUser(payment, userId) : null,

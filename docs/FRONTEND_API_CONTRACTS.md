@@ -49,6 +49,8 @@ Creating a group, expense or payment needs a `clientRequestId`. Make one when th
 const [clientRequestId] = useState(newRequestId); // from "@/services/request-id"
 ```
 
+If the user changes the form after a lost response, sending the same ID is refused with `request_reused`. `retryableSubmission` handles this for groups and expenses: it repeats the first attempt, then saves the changes to that record. A payment can't be changed once recorded, so Settle Up locks its fields until a retry gets an answer. Use `useSubmission` in new forms.
+
 ## Paging
 
 Paged functions take `{ cursor?, limit? }` and return `{ items, nextCursor }`. Leave `cursor` out for the newest items, then pass `nextCursor` back until it is `null`. `limit` is 1-100, and 20 by default.
@@ -68,6 +70,7 @@ Paged functions take `{ cursor?, limit? }` and return `{ items, nextCursor }`. L
 | `fetchMyProfile()` | `Profile { id, name, avatarUrl, createdAt }` |
 | `updateMyProfile({ name?, avatarUrl? })` | `Profile`. `avatarUrl: null` removes the picture |
 | `validateProfileInput(input)` | Messages by field: `name`, `avatarUrl` |
+| `fetchProfileNames(userIds)` | `Map` of names by user ID, for people who share a group with the user |
 
 The avatar starts as the Google picture. Uploading a picture is not supported yet.
 
@@ -245,7 +248,7 @@ Handle unknown types with a neutral text, because more may be added.
 
 ## Loading and refreshing
 
-`useFocusedResource(key, load, fallbackError)` loads when a screen gains focus, gives `isLoading` and `isRefreshing`, and ignores late responses. Include the user ID in `key`. Request independent reads together with `Promise.all`.
+`useFocusedResource(key, load, fallbackError)` loads when a screen gains focus, gives `isLoading` and `isRefreshing`, and ignores late responses. Include the user ID in `key`. When a reload fails, `error` is set and `data` stays, so show both; `data` is hidden only if the user has lost access to it. Show errors with `ErrorNotice`, which offers "Sign in again" after an expired session and "Retry" otherwise. Request independent reads together with `Promise.all`.
 
 Nothing updates live, so reload after a change:
 

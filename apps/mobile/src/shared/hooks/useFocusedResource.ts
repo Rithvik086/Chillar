@@ -1,24 +1,21 @@
 import { useFocusEffect } from "expo-router";
 import { useCallback, useRef, useState } from "react";
+import { stateAfterFailure, type LoadError, type ResourceState } from "./resource-state";
 
 export interface FocusedResource<T> {
   data: T | null;
-  error: string | null;
+  /** Can be set together with `data`: a failed reload keeps what was already loaded. */
+  error: LoadError | null;
   isLoading: boolean;
   isRefreshing: boolean;
   refresh: () => void;
 }
 
-interface ResourceState<T> {
-  key: string | undefined;
-  data: T | null;
-  error: string | null;
-}
-
 /**
  * Loads data whenever the screen gains focus, so returning to a screen that stayed mounted shows
  * current data. `key` identifies what is being loaded: when it changes (another user or group),
- * the previous data is hidden at once and late responses for it are ignored.
+ * the previous data is hidden at once and late responses for it are ignored. When a reload fails,
+ * loaded data stays next to the error, unless the user has lost access to it.
  */
 export function useFocusedResource<T>(
   key: string | undefined,
@@ -34,15 +31,17 @@ export function useFocusedResource<T>(
   const reload = useCallback(async () => {
     const request = ++latestRequest.current;
     if (!key) {
-      setState({ key, data: null, error: fallbackError });
+      setState({ key, data: null, error: { message: fallbackError, kind: "unexpected" } });
+      setIsRefreshing(false);
       return;
     }
     try {
       const data = await latestLoad.current();
       if (request === latestRequest.current) setState({ key, data, error: null });
     } catch (error) {
-      const message = error instanceof Error ? error.message : fallbackError;
-      if (request === latestRequest.current) setState({ key, data: null, error: message });
+      if (request === latestRequest.current) {
+        setState((previous) => stateAfterFailure(previous, key, error, fallbackError));
+      }
     } finally {
       if (request === latestRequest.current) setIsRefreshing(false);
     }

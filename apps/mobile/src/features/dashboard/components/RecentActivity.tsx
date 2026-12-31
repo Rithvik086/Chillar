@@ -1,7 +1,7 @@
 import { StyleSheet, Text, View } from "react-native";
 import type { ReactElement } from "react";
 import type { DashboardActivity } from "@/features/dashboard/types/dashboard.types";
-import { dashboardColors } from "@/features/dashboard/theme";
+import { balanceColor, dashboardColors } from "@/features/dashboard/theme";
 import { formatDate, formatRupees } from "@/features/dashboard/utils/dashboard.formatters";
 
 export function RecentActivity({
@@ -36,12 +36,7 @@ export function RecentActivity({
             <Text
               style={[
                 styles.amount,
-                {
-                  color:
-                    item.amount >= 0
-                      ? dashboardColors.positive
-                      : dashboardColors.negative,
-                },
+                { color: balanceColor(item.amount) },
               ]}
             >
               {formatRupees(item.amount, true)}

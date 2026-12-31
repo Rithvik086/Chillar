@@ -1,6 +1,6 @@
 import { StyleSheet, Text, View } from "react-native";
 import type { ReactElement } from "react";
-import { dashboardColors } from "@/features/dashboard/theme";
+import { balanceColor, dashboardColors } from "@/features/dashboard/theme";
 import { formatRupees } from "@/features/dashboard/utils/dashboard.formatters";
 
 export function BalanceSummary({
@@ -18,12 +18,7 @@ export function BalanceSummary({
       <Text
         style={[
           styles.total,
-          {
-            color:
-              balance >= 0
-                ? dashboardColors.positive
-                : dashboardColors.negative,
-          },
+          { color: balanceColor(balance) },
         ]}
       >
         {formatRupees(balance, true)}
@@ -38,13 +33,13 @@ export function BalanceSummary({
       <View style={styles.breakdown}>
         <View>
           <Text style={styles.label}>You owe</Text>
-          <Text style={[styles.amount, { color: dashboardColors.negative }]}>
+          <Text style={[styles.amount, { color: balanceColor(-owe) }]}>
             {formatRupees(owe)}
           </Text>
         </View>
         <View>
           <Text style={styles.label}>You're owed</Text>
-          <Text style={[styles.amount, { color: dashboardColors.positive }]}>
+          <Text style={[styles.amount, { color: balanceColor(owed) }]}>
             {formatRupees(owed)}
           </Text>
         </View>

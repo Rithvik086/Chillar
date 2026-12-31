@@ -11,3 +11,9 @@ export const dashboardColors = {
   positive: "#0D9488",
   negative: "#DC2626",
 } as const;
+
+/** Green when owed money, red when owing. Zero is neither. */
+export function balanceColor(paise: number): string {
+  if (paise === 0) return dashboardColors.secondary;
+  return paise > 0 ? dashboardColors.positive : dashboardColors.negative;
+}

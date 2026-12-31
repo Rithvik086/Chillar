@@ -1,10 +1,11 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import type { ReactElement } from "react";
 import type { DashboardGroup } from "@/features/dashboard/types/dashboard.types";
-import { dashboardColors } from "@/features/dashboard/theme";
+import { balanceColor, dashboardColors } from "@/features/dashboard/theme";
 import {
   formatRupees,
   initials,
+  memberCountLabel,
   relativeActivityDate,
 } from "@/features/dashboard/utils/dashboard.formatters";
 
@@ -30,9 +31,15 @@ export function GroupListItem({
       <View style={styles.main}>
         <Text style={styles.name}>{item.group.name}</Text>
         <Text style={styles.meta}>
-          {item.memberCount} members ·{" "}
+          {memberCountLabel(item.memberCount)} ·{" "}
           {relativeActivityDate(item.lastActivityAt)}
         </Text>
+        {item.paymentsToConfirm > 0 ? (
+          <Text style={styles.toConfirm}>
+            {item.paymentsToConfirm}{" "}
+            {item.paymentsToConfirm === 1 ? "payment" : "payments"} to confirm
+          </Text>
+        ) : null}
       </View>
       <View style={styles.right}>
         <Text style={styles.meta}>
@@ -45,12 +52,7 @@ export function GroupListItem({
         <Text
           style={[
             styles.amount,
-            {
-              color:
-                item.balance >= 0
-                  ? dashboardColors.positive
-                  : dashboardColors.negative,
-            },
+            { color: balanceColor(item.balance) },
           ]}
         >
           {formatRupees(Math.abs(item.balance))}
@@ -88,6 +90,7 @@ const styles = StyleSheet.create({
   main: { flex: 1, marginLeft: 10 },
   name: { color: dashboardColors.text, fontSize: 16, fontWeight: "700" },
   meta: { color: dashboardColors.muted, fontSize: 12, marginTop: 3 },
+  toConfirm: { color: dashboardColors.primaryActive, fontSize: 12, fontWeight: "700", marginTop: 3 },
   right: { alignItems: "flex-end" },
   amount: { fontSize: 15, fontWeight: "700", marginTop: 3 },
 });
