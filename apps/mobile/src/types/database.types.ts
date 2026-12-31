@@ -22,8 +22,14 @@ export type Database = {
           group_id: string;
           id: number;
           metadata: NonNullable<Json>;
+          get_push_messages: {
+            body: string;
+            channel: string;
+            title: string;
+            user_id: string;
+          } | null;
         };
-        ComputedFields: never;
+        ComputedFields: "get_push_messages";
         Insert: {
           actor_id?: string | null;
           created_at?: string;
@@ -505,6 +511,7 @@ export type Database = {
           id: string;
           phone: string | null;
           updated_at: string;
+          upi_id: string | null;
         };
         ComputedFields: never;
         Insert: {
@@ -514,6 +521,7 @@ export type Database = {
           id: string;
           phone?: string | null;
           updated_at?: string;
+          upi_id?: string | null;
         };
         Update: {
           avatar_url?: string | null;
@@ -522,8 +530,55 @@ export type Database = {
           id?: string;
           phone?: string | null;
           updated_at?: string;
+          upi_id?: string | null;
         };
         Relationships: [];
+      };
+      push_requests: {
+        Row: {
+          request_id: number;
+          sent_at: string;
+          tokens: string[];
+        };
+        ComputedFields: never;
+        Insert: {
+          request_id: number;
+          sent_at?: string;
+          tokens: string[];
+        };
+        Update: {
+          request_id?: number;
+          sent_at?: string;
+          tokens?: string[];
+        };
+        Relationships: [];
+      };
+      push_tokens: {
+        Row: {
+          token: string;
+          updated_at: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          token: string;
+          updated_at?: string;
+          user_id: string;
+        };
+        Update: {
+          token?: string;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "push_tokens_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
       };
     };
     Views: {
@@ -604,6 +659,16 @@ export type Database = {
           user_id: string;
         }[];
       };
+      forget_unreachable_devices: {
+        Args: Record<PropertyKey, never>;
+        Returns: undefined;
+      };
+      format_rupees: {
+        Args: {
+          p_paise: number;
+        };
+        Returns: string;
+      };
       get_activity: {
         Args: {
           p_before_id?: number;
@@ -664,11 +729,31 @@ export type Database = {
           member_count: number;
         }[];
       };
+      get_push_messages: {
+        Args: {
+          p_event: Omit<
+            Database["public"]["Tables"]["activity_events"]["Row"],
+            Database["public"]["Tables"]["activity_events"]["ComputedFields"]
+          >;
+        };
+        Returns: {
+          body: string;
+          channel: string;
+          title: string;
+          user_id: string;
+        }[];
+      };
       get_settled_bills: {
         Args: {
           p_group_id: string;
         };
         Returns: string[];
+      };
+      get_upi_id: {
+        Args: {
+          p_user_id: string;
+        };
+        Returns: string;
       };
       insert_expense_allocations: {
         Args: {
@@ -791,6 +876,12 @@ export type Database = {
           isSetofReturn: false;
         };
       };
+      register_push_token: {
+        Args: {
+          p_token: string;
+        };
+        Returns: undefined;
+      };
       remove_group_member: {
         Args: {
           p_group_id: string;
@@ -879,6 +970,18 @@ export type Database = {
           p_group_id: string;
           p_role: string;
           p_user_id: string;
+        };
+        Returns: undefined;
+      };
+      set_upi_id: {
+        Args: {
+          p_upi_id: string;
+        };
+        Returns: undefined;
+      };
+      unregister_push_token: {
+        Args: {
+          p_token: string;
         };
         Returns: undefined;
       };

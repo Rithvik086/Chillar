@@ -18,17 +18,19 @@ The app checks input so that people get helpful messages. The database checks ev
 
 ## Schema
 
-| Table             | Holds                                          | Notes                                                                            |
-| ----------------- | ---------------------------------------------- | -------------------------------------------------------------------------------- |
-| `profiles`        | Name and avatar                                | Created by a trigger on sign-up. `phone` is not readable by clients              |
-| `groups`          | Name, description, `group_type`, `archived_at` | INR only                                                                         |
-| `group_members`   | One row per person per group                   | `status` is `active`, `left` or `removed`. Rows are never deleted                |
-| `group_invites`   | Expiry, use count, SHA-256 of the token        | The token itself is never stored                                                 |
-| `expenses`        | Description, amount, split type, `voided_at`   | `paid_by` is a legacy column. Nothing calculates from it                         |
-| `expense_payers`  | Who paid how much                              | The only source for payers                                                       |
-| `expense_splits`  | Who owes how much                              | `input_value` keeps what was typed: hundredths of a percent, or number of shares |
-| `payments`        | Recorded payments and their status             | `pending`, then `confirmed`, `rejected` or `cancelled`                           |
-| `activity_events` | What happened, in order                        | Written in the same transaction as the change                                    |
+| Table             | Holds                                          | Notes                                                                             |
+| ----------------- | ---------------------------------------------- | --------------------------------------------------------------------------------- |
+| `profiles`        | Name and avatar                                | Created by a trigger on sign-up. `phone` and `upi_id` are not readable by clients |
+| `groups`          | Name, description, `group_type`, `archived_at` | INR only                                                                          |
+| `group_members`   | One row per person per group                   | `status` is `active`, `left` or `removed`. Rows are never deleted                 |
+| `group_invites`   | Expiry, use count, SHA-256 of the token        | The token itself is never stored                                                  |
+| `expenses`        | Description, amount, split type, `voided_at`   | `paid_by` is a legacy column. Nothing calculates from it                          |
+| `expense_payers`  | Who paid how much                              | The only source for payers                                                        |
+| `expense_splits`  | Who owes how much                              | `input_value` keeps what was typed: hundredths of a percent, or number of shares  |
+| `payments`        | Recorded payments and their status             | `pending`, then `confirmed`, `rejected` or `cancelled`                            |
+| `activity_events` | What happened, in order                        | Written in the same transaction as the change                                     |
+| `push_tokens`     | Devices that get notifications                 | One row per device, for whoever signed in last. Not readable by clients           |
+| `push_requests`   | Notifications sent to Expo                     | Kept until the answer is read, a day at most. Not readable by clients             |
 
 `expenses`, `payments` and `groups` also store the request ID of the call that created them.
 
@@ -71,6 +73,8 @@ The rules marked * were decided by the product owner on 25 December 2026. The ot
 | Cancelling a payment *       | The sender can, until the recipient answers                                                                                                                              |
 | Recording money received     | The recipient can record it, and it is confirmed at once, because it only lowers what they are owed.                                                                     |
 | Overpaying *                 | Allowed after a warning, also when nothing is owed. The excess is an advance: a balance in the other direction, which later expenses use up. Decided on 31 December 2026 |
+| UPI IDs                      | Optional. Shown only to people who share a group with the owner now                                                                                                      |
+| Notifications                | For the other person in a payment, and for everyone on an expense except whoever changed it. Current members only                                                        |
 | Bill photos *                | Up to three per expense, for the group only. Deleted once every balance is zero, no payment is pending, and something was paid, added or voided since the photo          |
 | Archiving *                  | Admins only, once everyone is settled. The group becomes read-only, and this can be undone. People can still leave                                                       |
 | Expenses with former members | Can be edited if the former member's amounts stay the same. Can be voided only if that leaves their balance unchanged                                                    |
@@ -81,9 +85,18 @@ The rules marked * were decided by the product owner on 25 December 2026. The ot
 - **Identity** comes from `auth.uid()`, never from an argument. A payment always has the caller on one side: as the sender of a new one, or as the recipient of one recorded as received.
 - **Reads** go through RLS: people see only groups they are active in. Signed-out users can read nothing.
 - **Writes** go through functions. Clients have no direct write access to any table except their own profile's name and avatar.
+- **UPI IDs** often contain a phone number, so they are read one at a time through `get_upi_id`, never from the table.
 - **Functions** that run with elevated rights fix their `search_path`, check the caller first, and are closed to signed-out users. Internal helpers cannot be called by clients at all. A test holds the complete list of callable functions.
 - **Invitation tokens** carry 192 random bits and are stored as hashes. An unknown token reveals nothing about any group.
 - **No service-role key** exists anywhere in the app.
+
+## Notifications
+
+A trigger on `activity_events` runs when a change is committed. It asks `get_push_messages` who should hear about it and in what words, and hands the messages to `pg_net`, which sends them to [Expo's push service](https://docs.expo.dev/push-notifications/sending-notifications/) afterwards. Whatever goes wrong there cannot delay or undo the payment or expense.
+
+Each time it runs, it first reads Expo's earlier answers and forgets devices where the app was removed.
+
+Expo, and Google or Apple after it, see the text of each notification: names, the group, amounts and expense descriptions. UPI IDs and notes are never included. See [the setup steps](PUSH_NOTIFICATIONS_SETUP.md).
 
 ## Transactions and concurrency
 
@@ -114,6 +127,8 @@ Other changes are safe to repeat: leaving, removing, changing a role, archiving,
 | `20261231090000_reusable_invites.sql`              | Invitations for several people, each account once                           |
 | `20261231091000_bill_photos.sql`                   | Private storage bucket for bills, and who may add, see and delete them      |
 | `20261231092000_received_payments.sql`             | Recording money received                                                    |
+| `20261231093000_upi_ids.sql`                       | UPI IDs, and who may see them                                               |
+| `20261231094000_push_notifications.sql`            | Devices, and sending notifications                                          |
 
 Rules for changing the database:
 

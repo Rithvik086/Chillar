@@ -15,6 +15,7 @@ import {
 import { PendingPaymentList } from "@/features/payments/PendingPaymentList";
 import type { PaymentDirection } from "@/features/payments/settle-up";
 import { usePendingPayments } from "@/features/payments/usePendingPayments";
+import { useUpiId } from "@/features/payments/useUpiId";
 import { goBack } from "@/shared/navigation/goBack";
 import { singleParam } from "@/shared/navigation/params";
 import { Button } from "@/shared/ui/Button";
@@ -50,6 +51,7 @@ export default function GroupDetailScreen(): ReactElement {
     user?.id,
   );
   const pending = usePendingPayments(user?.id, refresh);
+  const ownUpiId = useUpiId(user?.id);
   const [tab, setTab] = useState<GroupTab>("expenses");
   const back = () => goBack(router);
 
@@ -203,6 +205,11 @@ export default function GroupDetailScreen(): ReactElement {
                 (payment) => payment.group_id === group.id,
               )}
               onSettle={isArchived ? undefined : settleUp}
+              onAddUpiId={
+                ownUpiId === null && !isArchived
+                  ? () => router.push("/(app)/profile")
+                  : undefined
+              }
             />
           ) : (
             <PaymentsTab

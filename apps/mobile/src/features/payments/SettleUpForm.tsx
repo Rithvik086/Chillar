@@ -2,6 +2,8 @@ import { useState, type ReactElement } from "react";
 import { StyleSheet, View } from "react-native";
 import type { GroupDebts } from "@/features/groups/hooks/useGroupMembers";
 import type { FieldErrors } from "@/services/errors";
+import { newRequestId } from "@/services/request-id";
+import type { PaymentRow } from "@/services/settlements/payment.repository";
 import {
   PAYMENT_METHODS,
   PAYMENT_NOTE_MAX_LENGTH,
@@ -11,6 +13,7 @@ import {
   type PaymentMethod,
   type SettlementField,
 } from "@/services/settlements/settlement.service";
+import { copyText } from "@/shared/copyText";
 import { formatRupees } from "@/shared/format";
 import { useSubmit } from "@/shared/hooks/useSubmit";
 import { parseRupees, rupeesText } from "@/shared/parseRupees";
@@ -19,25 +22,39 @@ import { AppText } from "@/shared/ui/AppText";
 import { Button } from "@/shared/ui/Button";
 import { ChipGroup } from "@/shared/ui/Chip";
 import { ConfirmPanel } from "@/shared/ui/ConfirmPanel";
-import { Section } from "@/shared/ui/Section";
+import { Section, TextButton } from "@/shared/ui/Section";
 import { Notice } from "@/shared/ui/States";
 import { Tabs } from "@/shared/ui/Tabs";
 import { TextField } from "@/shared/ui/TextField";
+import { AdvanceNotice } from "./AdvanceNotice";
+import { openUpiApp } from "./open-upi";
 import { PAYMENT_METHOD_LABELS } from "./paymentMethods";
 import { settleUpPosition, type PaymentDirection } from "./settle-up";
+import { upiLink, type UpiOutcome } from "./upi";
+import {
+  clearUpiAttempt,
+  saveUpiAttempt,
+  type UpiAttempt,
+} from "./upi-attempt";
+import { UpiPaymentCheck } from "./UpiPaymentCheck";
+import { useUpiId } from "./useUpiId";
 
 const DIRECTIONS = [
   { value: "paid", label: "I paid" },
   { value: "received", label: "I got paid" },
 ] as const;
 
-/** Records a payment the user made, which the other person confirms, or one they received. */
+/**
+ * Records a payment the user made, which the other person confirms, or one they received. Can open a
+ * UPI app to make the payment first.
+ */
 export function SettleUpForm({
   groupId,
   group,
   userId,
   direction: firstDirection,
   personId: firstPersonId,
+  attempt: firstAttempt,
   onDone,
 }: {
   groupId: string;
@@ -46,6 +63,8 @@ export function SettleUpForm({
   /** Chosen from the user's balance when left out. */
   direction?: PaymentDirection;
   personId?: string;
+  /** A UPI payment that the user started earlier, without saying whether they paid. */
+  attempt?: UpiAttempt;
   onDone: () => void;
 }): ReactElement {
   const others = group.members.filter((member) => member.userId !== userId);
@@ -67,7 +86,7 @@ export function SettleUpForm({
 
   const [direction, setDirection] = useState<PaymentDirection>(
     () =>
-      firstDirection ??
+      (firstAttempt ? "paid" : firstDirection) ??
       (group.balances.some(
         (entry) => entry.userId === userId && entry.balance > 0,
       )
@@ -75,20 +94,32 @@ export function SettleUpForm({
         : "paid"),
   );
   const [{ personId, amount }, setPayment] = useState(() =>
-    startFrom(direction, firstPersonId),
+    firstAttempt
+      ? {
+          personId: firstAttempt.personId as string | null,
+          amount: rupeesText(firstAttempt.amountPaise),
+        }
+      : startFrom(direction, firstPersonId),
   );
   const [method, setMethod] = useState<PaymentMethod>("upi");
-  const [note, setNote] = useState("");
+  const [note, setNote] = useState(firstAttempt?.note ?? "");
   const [errors, setErrors] = useState<FieldErrors<SettlementField | "person">>(
     {},
   );
-  const [isConfirming, setIsConfirming] = useState(false);
+  /** What the user is asked to confirm first. */
+  const [confirming, setConfirming] = useState<"record" | "pay" | null>(null);
+  const [attempt, setAttempt] = useState(firstAttempt ?? null);
+  const [outcome, setOutcome] = useState<UpiOutcome>("unknown");
+  const [upiError, setUpiError] = useState<string | null>(null);
+  const [copied, setCopied] = useState<string | null>(null);
   const [recorded, setRecorded] = useState<string | null>(null);
   const { submit, isSubmitting, error } = useSubmit(
     "Unable to record this payment.",
   );
 
   const isPaid = direction === "paid";
+  const upiId = useUpiId(isPaid ? (personId ?? undefined) : undefined);
+  const canPayByUpi = isPaid && method === "upi" && typeof upiId === "string";
   const person = others.find((member) => member.userId === personId);
   const { suggested, owedWith } = positionFor(direction);
   const amountPaise = parseRupees(amount);
@@ -106,10 +137,12 @@ export function SettleUpForm({
     setDirection(value);
     setPayment(startFrom(value, id));
     setErrors({});
-    setIsConfirming(false);
+    setConfirming(null);
+    setUpiError(null);
   }
 
-  async function record(): Promise<void> {
+  /** The person, once the form is complete and the user has confirmed whatever needs it. */
+  function checked(action: "record" | "pay") {
     const problems: typeof errors = validateSettlementInput({
       amountPaise,
       method,
@@ -117,26 +150,77 @@ export function SettleUpForm({
     });
     if (!person)
       problems.person = isPaid
-        ? "Choose who you paid."
+        ? "Choose who you're paying."
         : "Choose who paid you.";
     setErrors(problems);
-    if (!person || Object.keys(problems).length > 0)
-      return setIsConfirming(false);
+    if (!person || Object.keys(problems).length > 0) {
+      setConfirming(null);
+      return null;
+    }
     // Money received counts at once and can't be undone, so that is always asked about.
-    if ((advance > 0 || !isPaid) && !isConfirming) return setIsConfirming(true);
+    if ((advance > 0 || !isPaid) && confirming !== action) {
+      setConfirming(action);
+      return null;
+    }
+    return person;
+  }
+
+  async function record(): Promise<void> {
+    const person = checked("record");
+    if (!person) return;
     const payment = await submit((clientRequestId) => {
       const details = { groupId, amountPaise, method, note, clientRequestId };
       return isPaid
         ? recordSettlement({ ...details, toUserId: person.userId })
         : recordReceivedPayment({ ...details, fromUserId: person.userId });
     });
-    if (!payment) return;
+    if (payment) finish(payment, person.name);
+  }
+
+  function finish(payment: PaymentRow, name: string): void {
     const sum = formatRupees(payment.amount_paise);
     setRecorded(
       isPaid
-        ? `${sum} to ${person.name} is recorded. Your balance changes once they confirm they received it.`
-        : `${sum} from ${person.name} is recorded, and both your balances are up to date.`,
+        ? `${sum} to ${name} is recorded. Your balance changes once they confirm they received it.`
+        : `${sum} from ${name} is recorded, and both your balances are up to date.`,
     );
+  }
+
+  async function payByUpi(): Promise<void> {
+    const person = checked("pay");
+    if (!person || !upiId) return;
+    const started: UpiAttempt = {
+      userId,
+      groupId,
+      personId: person.userId,
+      personName: person.name,
+      amountPaise,
+      note,
+      clientRequestId: newRequestId(),
+    };
+    setUpiError(null);
+    setConfirming(null);
+    setOutcome("unknown");
+    await saveUpiAttempt(started);
+    // Shown behind the UPI app, so that it is there when the user comes back.
+    setAttempt(started);
+    try {
+      setOutcome(
+        await openUpiApp(
+          upiLink({ upiId, name: person.name, amountPaise, note }),
+        ),
+      );
+    } catch (problem) {
+      setUpiError(
+        problem instanceof Error ? problem.message : "No UPI app opened.",
+      );
+      endAttempt();
+    }
+  }
+
+  function endAttempt(): void {
+    setAttempt(null);
+    void clearUpiAttempt();
   }
 
   if (recorded) {
@@ -153,6 +237,22 @@ export function SettleUpForm({
     );
   }
 
+  if (attempt) {
+    return (
+      <UpiPaymentCheck
+        key={attempt.clientRequestId}
+        attempt={attempt}
+        outcome={outcome}
+        owed={owedWith(attempt.personId)}
+        onRecorded={(payment) => {
+          finish(payment, attempt.personName);
+          endAttempt();
+        }}
+        onNotPaid={endAttempt}
+      />
+    );
+  }
+
   return (
     <View style={styles.form}>
       <Tabs
@@ -164,13 +264,15 @@ export function SettleUpForm({
         }}
       />
       <AppText tone="muted">
-        {isPaid
-          ? "Pay the person directly first. Chillar keeps the record; it doesn't move money."
-          : "Record money you have already received. The other person doesn't need to do anything."}
+        {canPayByUpi
+          ? "Pay with your own UPI app, then tell Chillar how much you paid. The money goes straight to them."
+          : isPaid
+            ? "Pay the person directly first. Chillar keeps the record; it doesn't move money."
+            : "Record money you have already received. The other person doesn't need to do anything."}
       </AppText>
-      <Section title={isPaid ? "Who did you pay?" : "Who paid you?"}>
+      <Section title={isPaid ? "Who are you paying?" : "Who paid you?"}>
         <ChipGroup
-          label={isPaid ? "Who you paid" : "Who paid you"}
+          label={isPaid ? "Who you're paying" : "Who paid you"}
           options={others.map((member) => ({
             value: member.userId,
             label: member.name,
@@ -229,29 +331,19 @@ export function SettleUpForm({
         error={errors.amount}
         onChangeText={(value) => {
           setPayment({ personId, amount: value });
-          setIsConfirming(false);
+          setConfirming(null);
           setErrors((current) => ({ ...current, amount: undefined }));
         }}
       />
       {person && advance > 0 ? (
-        <Notice
-          tone="warning"
-          title={
-            isPaid
-              ? owed > 0
-                ? `That's ${formatRupees(advance)} more than you owe ${person.name}`
-                : `You don't owe ${person.name} anything`
-              : owed > 0
-                ? `That's ${formatRupees(advance)} more than ${person.name} owes you`
-                : `${person.name} doesn't owe you anything`
-          }
-        >
-          {isPaid
-            ? `${formatRupees(advance)} will count as an advance. Your share of later expenses in this group is taken off it automatically.`
-            : `${formatRupees(advance)} will count as an advance from ${person.name}. Their share of later expenses in this group is taken off it automatically.`}
-        </Notice>
+        <AdvanceNotice
+          direction={direction}
+          name={person.name}
+          owed={owed}
+          advance={advance}
+        />
       ) : null}
-      <Section title={isPaid ? "How did you pay?" : "How did they pay?"}>
+      <Section title={isPaid ? "How are you paying?" : "How did they pay?"}>
         <ChipGroup
           label="Payment method"
           options={PAYMENT_METHODS.map((value) => ({
@@ -259,8 +351,37 @@ export function SettleUpForm({
             label: PAYMENT_METHOD_LABELS[value],
           }))}
           value={method}
-          onChange={setMethod}
+          onChange={(value) => {
+            setMethod(value);
+            setConfirming(null);
+          }}
         />
+        {person && isPaid && method === "upi" ? (
+          upiId ? (
+            <View style={styles.upi}>
+              <AppText selectable>
+                {person.name}'s UPI ID:{" "}
+                <AppText variant="strong">{upiId}</AppText>
+              </AppText>
+              <TextButton
+                label={copied === upiId ? "Copied" : "Copy UPI ID"}
+                onPress={() =>
+                  void copyText(upiId).then((isCopied) => {
+                    if (isCopied) setCopied(upiId);
+                  })
+                }
+              />
+              <AppText variant="caption" tone="muted">
+                Check the name your UPI app shows before you pay. If the app
+                refuses, copy the UPI ID and pay from there.
+              </AppText>
+            </View>
+          ) : upiId === null ? (
+            <AppText variant="caption" tone="muted">
+              {`${person.name} hasn't added a UPI ID. Pay them as you usually do, then record it here. They can add one under Profile.`}
+            </AppText>
+          ) : null
+        ) : null}
       </Section>
       <TextField
         label="Note"
@@ -270,30 +391,60 @@ export function SettleUpForm({
         onChangeText={setNote}
         error={errors.note}
       />
-      {error ? <Notice tone="problem">{error}</Notice> : null}
-      {isConfirming && person ? (
+      {(error ?? upiError) ? (
+        <Notice tone="problem">{error ?? upiError}</Notice>
+      ) : null}
+      {confirming && person ? (
         <ConfirmPanel
           question={
-            isPaid
-              ? `Record ${formatRupees(amountPaise)} to ${person.name} anyway?`
-              : `Did ${person.name} pay you ${formatRupees(amountPaise)}?`
+            confirming === "pay"
+              ? `Pay ${person.name} ${formatRupees(amountPaise)} anyway?`
+              : isPaid
+                ? `Record ${formatRupees(amountPaise)} to ${person.name} anyway?`
+                : `Did ${person.name} pay you ${formatRupees(amountPaise)}?`
           }
           detail={
             isPaid
               ? undefined
               : "It counts straight away, and it can't be undone."
           }
-          confirmLabel={isSubmitting ? "Recording..." : "Yes, record it"}
+          confirmLabel={
+            confirming === "pay"
+              ? "Yes, open my UPI app"
+              : isSubmitting
+                ? "Recording..."
+                : "Yes, record it"
+          }
           busy={isSubmitting}
-          onConfirm={() => void record()}
-          onCancel={() => setIsConfirming(false)}
+          onConfirm={() => void (confirming === "pay" ? payByUpi() : record())}
+          onCancel={() => setConfirming(null)}
         />
       ) : (
-        <Button
-          label={isSubmitting ? "Recording..." : "Record payment"}
-          busy={isSubmitting}
-          onPress={() => void record()}
-        />
+        <View style={styles.actions}>
+          {canPayByUpi ? (
+            <Button
+              label={
+                amountPaise > 0
+                  ? `Pay ${formatRupees(amountPaise)} with a UPI app`
+                  : "Pay with a UPI app"
+              }
+              disabled={isSubmitting}
+              onPress={() => void payByUpi()}
+            />
+          ) : null}
+          <Button
+            variant={canPayByUpi ? "secondary" : "primary"}
+            label={
+              isSubmitting
+                ? "Recording..."
+                : canPayByUpi
+                  ? "I've already paid"
+                  : "Record payment"
+            }
+            busy={isSubmitting}
+            onPress={() => void record()}
+          />
+        </View>
       )}
     </View>
   );
@@ -301,4 +452,6 @@ export function SettleUpForm({
 
 const styles = StyleSheet.create({
   form: { gap: space.xl },
+  actions: { gap: 10 },
+  upi: { gap: space.md },
 });

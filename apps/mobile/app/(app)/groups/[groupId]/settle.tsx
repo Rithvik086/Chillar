@@ -1,8 +1,12 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
-import type { ReactElement } from "react";
+import { useEffect, useState, type ReactElement } from "react";
 import { useAuth } from "@/auth/AuthProvider";
 import { useGroupDebts } from "@/features/groups/hooks/useGroupMembers";
 import { SettleUpForm } from "@/features/payments/SettleUpForm";
+import {
+  readUpiAttempt,
+  type UpiAttempt,
+} from "@/features/payments/upi-attempt";
 import { goBack } from "@/shared/navigation/goBack";
 import { singleParam } from "@/shared/navigation/params";
 import { Screen } from "@/shared/ui/Screen";
@@ -25,13 +29,23 @@ export default function SettleUpScreen(): ReactElement {
     isLoading,
     refresh,
   } = useGroupDebts(groupId, user?.id);
+  const userId = user?.id;
+  /** Undefined until it has been looked up. */
+  const [attempt, setAttempt] = useState<UpiAttempt | null>();
+  useEffect(() => {
+    if (!userId) return;
+    void readUpiAttempt(userId).then((saved) =>
+      setAttempt(saved?.groupId === groupId ? saved : null),
+    );
+  }, [groupId, userId]);
+
   return (
     <Screen
       header={<ScreenHeader title="Settle up" onBack={() => goBack(router)} />}
     >
       {isLoading ? <LoadingState label="Loading balances" /> : null}
       {error ? <ErrorState message={error} onRetry={refresh} /> : null}
-      {group && groupId && user ? (
+      {group && groupId && user && attempt !== undefined ? (
         group.members.length > 1 ? (
           <SettleUpForm
             groupId={groupId}
@@ -43,6 +57,7 @@ export default function SettleUpScreen(): ReactElement {
                 : undefined
             }
             personId={singleParam(params.personId)}
+            attempt={attempt ?? undefined}
             onDone={() => goBack(router)}
           />
         ) : (

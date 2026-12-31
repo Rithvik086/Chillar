@@ -11,6 +11,7 @@ import {
   type PropsWithChildren,
   type ReactElement,
 } from "react";
+import { forgetPush } from "@/features/notifications/push";
 import { supabase } from "@/utils/supabase";
 import { clearOAuthExchanges, exchangeOAuthCallback } from "./oauth";
 
@@ -118,6 +119,7 @@ export function AuthProvider({ children }: PropsWithChildren): ReactElement {
       signOut: async () => {
         setErrorMessage(null);
         clearOAuthExchanges();
+        await forgetPush();
         // "local" always clears this device, even offline. The default scope keeps the user signed in
         // when the request fails, and signs out their other devices when it succeeds.
         const { error } = await supabase.auth.signOut({ scope: "local" });

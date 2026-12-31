@@ -1,7 +1,7 @@
 {
   "expo": {
     "name": "Chillar",
-    "slug": "mobile",
+    "slug": "chillar",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -15,6 +15,13 @@
           "photosPermission": "Chillar uses the photos you choose to attach bills to an expense.",
           "cameraPermission": "Chillar uses the camera to photograph bills for an expense.",
           "microphonePermission": false
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/notification-icon.png",
+          "color": "#244B35"
         }
       ]
     ],
@@ -40,10 +47,23 @@
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "com.anonymous.mobile"
+      "package": "com.chillar.app",
+      "googleServicesFile": "./google-services.json"
     },
     "web": {
       "favicon": "./assets/favicon.png"
+    },
+    "extra": {
+      "eas": {
+        "projectId": "2e758c2e-7997-455f-9a94-bd000e5f20b7"
+      }
+    },
+    "owner": "lightshadow1101",
+    "runtimeVersion": {
+      "policy": "fingerprint"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/2e758c2e-7997-455f-9a94-bd000e5f20b7"
     }
   }
 }

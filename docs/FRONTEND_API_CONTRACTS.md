@@ -72,6 +72,23 @@ Paged functions take `{ cursor?, limit? }` and return `{ items, nextCursor }`. L
 
 The avatar starts as the Google picture. Uploading a picture is not supported yet.
 
+`@/services/profiles/upi.service`
+
+| Function             | Returns                                                             |
+| -------------------- | ------------------------------------------------------------------- |
+| `fetchUpiId(userId)` | The UPI ID, or `null` when there is none or the user may not see it |
+| `saveUpiId(text)`    | The user's own UPI ID as saved. Empty text removes it               |
+| `upiIdProblem(text)` | A message when the text can't be a UPI ID                           |
+
+`useUpiId(userId)` gives `undefined` while it is loading and when it fails, so that a screen never claims that someone has no UPI ID without knowing.
+
+## Notifications
+
+`features/notifications/push` registers this device. `usePushState()` gives `state` (`unavailable`, `off`, `blocked` or `on`) and `turnOn()`. It is `unavailable` in a browser, in Expo Go, and until [the setup steps](PUSH_NOTIFICATIONS_SETUP.md) are done. Show nothing then.
+
+- Import `expo-notifications` only through `loadNotifications()`. Importing it in a build that lacks it crashes the app. The same goes for other native modules added later: check `hasNativeModule` first.
+- `signOut()` unregisters the device first, and waits three seconds for that at most.
+
 ## Groups
 
 `@/services/groups/group.service` and `group.mutations`
@@ -218,6 +235,8 @@ An expense has up to three photos. They are deleted for good once the group is s
 - `validateSettlementInput(input)` returns messages for `amount`, `method` and `note`.
 - Paying more than is owed, or without owing anything, is allowed: the excess is an advance, which later expenses use up. `features/payments/settle-up` works out how much. The sender is warned and confirms it, and the recipient sees what they would owe back.
 - `recordReceivedPayment` counts at once and cannot be undone, so always ask first. Warn if the same person has a payment waiting for the user: it may be the same money.
+- To pay by UPI, `SettleUpForm` opens the user's UPI app with the amount filled in. **UPI apps do not tell Chillar which amount was paid**, so it then asks, and records what the user answers. Only the recipient's confirmation changes balances.
+- The attempt is saved on the device until the user answers, because Android may close Chillar meanwhile. The app then asks again at the next start, for a day at most.
 - Say "recorded" or "waiting for confirmation". Never say that Chillar sent or verified money.
 - Payments use database field names, such as `amount_paise`, `from_user_id` and `created_at`.
 
@@ -256,11 +275,11 @@ Handle unknown types with a neutral text, because more may be added.
 | Expense Detail       | `fetchExpense`, `fetchGroupMembers` with `includeFormer`                                                                   | `voidExpense`                                                          | `former_member`                                                                                                                                         |
 | Edit Expense         | `fetchExpense`, `fetchGroupMembers` with `includeFormer`                                                                   | `updateExpense`                                                        | `edited_elsewhere`, `former_member`. Former members' amounts cannot change                                                                              |
 | Group Balances       | `fetchGroupBalances`, `fetchGroupMembers` with `includeFormer`                                                             |                                                                        |                                                                                                                                                         |
-| Settle Up            | `fetchGroupBalances`, `fetchGroupMembers`, `fetchPendingPayments`                                                          | `recordSettlement`, `recordReceivedPayment`                            | `recipient_not_member`, `sender_not_member`                                                                                                             |
+| Settle Up            | `fetchGroupBalances`, `fetchGroupMembers`, `fetchPendingPayments`, `fetchUpiId`                                            | `recordSettlement`, `recordReceivedPayment`                            | `recipient_not_member`, `sender_not_member`                                                                                                             |
 | Payment Confirmation | `fetchPayment` or `fetchPendingPayments`                                                                                   | `confirmSettlement`, `rejectSettlement`, `cancelSettlement`            | `payment_resolved`                                                                                                                                      |
 | Payment History      | `fetchPaymentPage`, `fetchGroupMembers` with `includeFormer`                                                               |                                                                        |                                                                                                                                                         |
 | Activity             | `fetchActivity`                                                                                                            |                                                                        |                                                                                                                                                         |
-| Profile              | `fetchMyProfile`                                                                                                           | `updateMyProfile`, `signOut`                                           |                                                                                                                                                         |
+| Profile              | `fetchMyProfile`, `fetchUpiId`                                                                                             | `updateMyProfile`, `signOut`, `saveUpiId`                              |                                                                                                                                                         |
 
 ## Loading and refreshing
 

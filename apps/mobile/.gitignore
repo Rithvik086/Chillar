@@ -39,3 +39,7 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+# Firebase service-account keys: these can send notifications as the app
+*service-account*.json
+*firebase-adminsdk*.json

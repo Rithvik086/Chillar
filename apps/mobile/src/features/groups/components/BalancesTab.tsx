@@ -17,7 +17,7 @@ import { AppText } from "@/shared/ui/AppText";
 import { Avatar } from "@/shared/ui/Avatar";
 import { Button } from "@/shared/ui/Button";
 import { Ledger } from "@/shared/ui/Ledger";
-import { Section } from "@/shared/ui/Section";
+import { Section, TextButton } from "@/shared/ui/Section";
 
 /** Who owes whom: the user first, then everyone else. */
 export function BalancesTab({
@@ -25,6 +25,7 @@ export function BalancesTab({
   userId,
   waiting,
   onSettle,
+  onAddUpiId,
 }: {
   detail: GroupDetail;
   userId: string;
@@ -32,6 +33,8 @@ export function BalancesTab({
   waiting: readonly PendingPayment[];
   /** Left out when the group can't be changed. */
   onSettle?: (direction: PaymentDirection, personId: string) => void;
+  /** Left out unless the user has no UPI ID yet. */
+  onAddUpiId?: () => void;
 }): ReactElement {
   const { debts, members, people, totalExpensesPaise } = detail;
   const { youOwe, owedToYou, betweenOthers } = sortDebts(debts, userId);
@@ -89,7 +92,15 @@ export function BalancesTab({
         <Section title="You owe">{cards(youOwe, "paid")}</Section>
       ) : null}
       {owedToYou.length > 0 ? (
-        <Section title="You're owed">{cards(owedToYou, "received")}</Section>
+        <Section title="You're owed">
+          {cards(owedToYou, "received")}
+          {onAddUpiId ? (
+            <TextButton
+              label="Add your UPI ID so they can pay you from Chillar"
+              onPress={onAddUpiId}
+            />
+          ) : null}
+        </Section>
       ) : null}
       {betweenOthers.length > 0 ? (
         <Section title="Between others">

@@ -1,0 +1,48 @@
+{
+  "project_info": {
+    "project_number": "434883580488",
+    "project_id": "chillar-94058",
+    "storage_bucket": "chillar-94058.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:434883580488:android:1335ca4391b9f4f7e27e7d",
+        "android_client_info": {
+          "package_name": "com.chillar.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCBHlUd09YScFGgOP44IqlrhdUQeWj8EVo"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:434883580488:android:0253777cb785feb8e27e7d",
+        "android_client_info": {
+          "package_name": "com.shillar.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCBHlUd09YScFGgOP44IqlrhdUQeWj8EVo"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

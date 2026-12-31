@@ -201,6 +201,9 @@ export const scenes = {
     appIcon(mark(497, 530, 225, { coin: BRASS, outline: 24 }), 512),
   "android-icon-monochrome.png": () =>
     appIcon(mark(497, 530, 225, { coin: "#000" }), 432),
+  // Android shows this one in the status bar, by its outline only.
+  "notification-icon.png": () =>
+    appIcon(mark(470, 560, 440, { coin: "#fff" }), 96),
   "favicon.png": () =>
     appIcon(mark(470, 560, 420, { coin: BRASS, outline: 56 }), 48),
 };

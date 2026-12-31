@@ -10,9 +10,15 @@ export interface Submission {
   error: string | null;
 }
 
-/** Saves a form once: one request ID while the form is open, so a retry cannot save it twice. */
-export function useSubmit(fallbackError: string): Submission {
-  const [clientRequestId] = useState(newRequestId);
+/**
+ * Saves a form once: one request ID while the form is open, so a retry cannot save it twice. Pass the
+ * ID when the same thing may already have been sent before the form opened.
+ */
+export function useSubmit(
+  fallbackError: string,
+  requestId?: string,
+): Submission {
+  const [clientRequestId] = useState(() => requestId ?? newRequestId());
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const isLocked = useRef(false);

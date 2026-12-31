@@ -10,6 +10,7 @@ import {
   firstName,
   greeting,
 } from "@/features/dashboard/utils/dashboard.formatters";
+import { NotificationCard } from "@/features/notifications/NotificationCard";
 import { PendingPaymentList } from "@/features/payments/PendingPaymentList";
 import { usePendingPayments } from "@/features/payments/usePendingPayments";
 import { AppText } from "@/shared/ui/AppText";
@@ -72,6 +73,7 @@ export default function AppHomeScreen(): ReactElement {
               owed={data.owed}
             />
             <PendingPaymentList state={pending} />
+            <NotificationCard />
             <Section
               title="Your groups"
               action={{ label: "Create group", onPress: createGroup }}

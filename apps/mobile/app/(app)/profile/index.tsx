@@ -1,6 +1,8 @@
 import { StyleSheet, View } from "react-native";
 import type { ReactElement } from "react";
 import { useAuth } from "@/auth/AuthProvider";
+import { NotificationSettings } from "@/features/notifications/NotificationSettings";
+import { UpiIdForm } from "@/features/payments/UpiIdForm";
 import { colors, radius, space } from "@/shared/theme";
 import { AppText } from "@/shared/ui/AppText";
 import { Avatar } from "@/shared/ui/Avatar";
@@ -28,6 +30,8 @@ export default function ProfileScreen(): ReactElement {
           </AppText>
         </View>
       </View>
+      {user ? <UpiIdForm userId={user.id} /> : null}
+      <NotificationSettings />
       <Button
         variant="secondary"
         label="Log out"

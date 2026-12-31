@@ -47,3 +47,14 @@ CREATE TABLE storage.objects (
 );
 ALTER TABLE storage.objects ENABLE ROW LEVEL SECURITY;
 GRANT ALL ON ALL TABLES IN SCHEMA storage TO anon, authenticated, service_role;
+
+-- The parts of pg_net that the push notifications use. It keeps the requests instead of sending them.
+CREATE SCHEMA net;
+CREATE TABLE net.requests (id bigserial PRIMARY KEY, url text, body jsonb);
+CREATE TABLE net._http_response (id bigint, status_code integer, content text);
+CREATE FUNCTION net.http_post(
+  url text, body jsonb DEFAULT '{}', params jsonb DEFAULT '{}', headers jsonb DEFAULT '{}',
+  timeout_milliseconds integer DEFAULT 5000
+) RETURNS bigint LANGUAGE sql AS $$
+  INSERT INTO net.requests (url, body) VALUES (url, body) RETURNING id
+$$;
