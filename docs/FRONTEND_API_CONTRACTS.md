@@ -11,35 +11,35 @@ Every function a screen needs. Import from `@/services/...`. Screens and hooks s
 
 Every service function throws `ServiceError` from `@/services/errors`. `message` can be shown to the user as it is.
 
-| `kind` | What to do |
-|---|---|
-| `authentication` | Send the user to sign in |
-| `permission` | Explain. Trying again will not help |
-| `not_found` | Go back or refresh the list |
-| `conflict` | Explain using `message`, then reload |
-| `invalid_data` | Show `error.fields` next to the inputs |
-| `network` | Offer "Try again" with the **same** request ID |
-| `unexpected` | Offer "Try again" |
+| `kind`           | What to do                                     |
+| ---------------- | ---------------------------------------------- |
+| `authentication` | Send the user to sign in                       |
+| `permission`     | Explain. Trying again will not help            |
+| `not_found`      | Go back or refresh the list                    |
+| `conflict`       | Explain using `message`, then reload           |
+| `invalid_data`   | Show `error.fields` next to the inputs         |
+| `network`        | Offer "Try again" with the **same** request ID |
+| `unexpected`     | Offer "Try again"                              |
 
 `reason` names the exact cause when a screen needs to react to it:
 
-| `reason` | `kind` | When |
-|---|---|---|
-| `not_member`, `not_admin`, `not_expense_manager`, `not_payment_party` | `permission` | The user may not do this |
-| `group_archived` | `conflict` | The group is read-only |
-| `unsettled_balance`, `pending_payments` | `conflict` | Leaving, removing or archiving too early |
-| `last_admin` | `conflict` | Demoting the only admin |
-| `group_full` | `conflict` | 20 active members |
-| `member_not_found` | `not_found` | The person is no longer active |
-| `participant_not_member`, `recipient_not_member` | `invalid_data` | Someone chosen has left, or was never a member |
-| `former_member` | `conflict` | The change would alter the balance of someone who left |
-| `edited_elsewhere` | `conflict` | Someone saved the expense after this form was filled |
-| `already_voided` | `conflict` | Editing a voided expense |
-| `payment_resolved` | `conflict` | The payment was already answered or cancelled |
-| `request_reused` | `conflict` | An earlier attempt was saved with other details |
-| `invite_invalid` | `not_found` | Unknown or malformed link |
-| `invite_used`, `invite_revoked`, `invite_expired` | `conflict` | A new link is needed |
-| `invite_removed_member` | `permission` | Removed people need a newer invitation |
+| `reason`                                                              | `kind`         | When                                                   |
+| --------------------------------------------------------------------- | -------------- | ------------------------------------------------------ |
+| `not_member`, `not_admin`, `not_expense_manager`, `not_payment_party` | `permission`   | The user may not do this                               |
+| `group_archived`                                                      | `conflict`     | The group is read-only                                 |
+| `unsettled_balance`, `pending_payments`                               | `conflict`     | Leaving, removing or archiving too early               |
+| `last_admin`                                                          | `conflict`     | Demoting the only admin                                |
+| `group_full`                                                          | `conflict`     | 20 active members                                      |
+| `member_not_found`                                                    | `not_found`    | The person is no longer active                         |
+| `participant_not_member`, `recipient_not_member`                      | `invalid_data` | Someone chosen has left, or was never a member         |
+| `former_member`                                                       | `conflict`     | The change would alter the balance of someone who left |
+| `edited_elsewhere`                                                    | `conflict`     | Someone saved the expense after this form was filled   |
+| `already_voided`                                                      | `conflict`     | Editing a voided expense                               |
+| `payment_resolved`                                                    | `conflict`     | The payment was already answered or cancelled          |
+| `request_reused`                                                      | `conflict`     | An earlier attempt was saved with other details        |
+| `invite_invalid`                                                      | `not_found`    | Unknown or malformed link                              |
+| `invite_used`, `invite_revoked`, `invite_expired`                     | `conflict`     | A new link is needed                                   |
+| `invite_removed_member`                                               | `permission`   | Removed people need a newer invitation                 |
 
 ## Request IDs
 
@@ -65,12 +65,12 @@ Paged functions take `{ cursor?, limit? }` and return `{ items, nextCursor }`. L
 
 `@/services/profiles/profile.service`
 
-| Function | Returns |
-|---|---|
-| `fetchMyProfile()` | `Profile { id, name, avatarUrl, createdAt }` |
-| `updateMyProfile({ name?, avatarUrl? })` | `Profile`. `avatarUrl: null` removes the picture |
-| `validateProfileInput(input)` | Messages by field: `name`, `avatarUrl` |
-| `fetchProfileNames(userIds)` | `Map` of names by user ID, for people who share a group with the user |
+| Function                                 | Returns                                                               |
+| ---------------------------------------- | --------------------------------------------------------------------- |
+| `fetchMyProfile()`                       | `Profile { id, name, avatarUrl, createdAt }`                          |
+| `updateMyProfile({ name?, avatarUrl? })` | `Profile`. `avatarUrl: null` removes the picture                      |
+| `validateProfileInput(input)`            | Messages by field: `name`, `avatarUrl`                                |
+| `fetchProfileNames(userIds)`             | `Map` of names by user ID, for people who share a group with the user |
 
 The avatar starts as the Google picture. Uploading a picture is not supported yet.
 
@@ -78,13 +78,13 @@ The avatar starts as the Google picture. Uploading a picture is not supported ye
 
 `@/services/groups/group.service` and `group.mutations`
 
-| Function | Who | Returns |
-|---|---|---|
-| `fetchGroupSummaries({ includeArchived? })` | Anyone | `GroupSummary[]`, newest first |
-| `fetchGroup(groupId)` | Members | `Group`, or `null` |
-| `createGroup({ name, description?, type, clientRequestId })` | Anyone | `{ groupId }` |
-| `updateGroup({ groupId, name, description?, type })` | Admins | Nothing. Replaces all three fields |
-| `archiveGroup(groupId)`, `unarchiveGroup(groupId)` | Admins | Nothing |
+| Function                                                     | Who     | Returns                            |
+| ------------------------------------------------------------ | ------- | ---------------------------------- |
+| `fetchGroupSummaries({ includeArchived? })`                  | Anyone  | `GroupSummary[]`, newest first     |
+| `fetchGroup(groupId)`                                        | Members | `Group`, or `null`                 |
+| `createGroup({ name, description?, type, clientRequestId })` | Anyone  | `{ groupId }`                      |
+| `updateGroup({ groupId, name, description?, type })`         | Admins  | Nothing. Replaces all three fields |
+| `archiveGroup(groupId)`, `unarchiveGroup(groupId)`           | Admins  | Nothing                            |
 
 ```ts
 GroupSummary {
@@ -103,12 +103,12 @@ GroupSummary {
 
 `@/services/groups/membership.service`
 
-| Function | Who | Notes |
-|---|---|---|
+| Function                                         | Who     | Notes                                                                        |
+| ------------------------------------------------ | ------- | ---------------------------------------------------------------------------- |
 | `fetchGroupMembers(groupId, { includeFormer? })` | Members | `GroupMember[]`: `userId`, `name`, `avatarUrl`, `role`, `status`, `joinedAt` |
-| `leaveGroup(groupId)` | Members | Go to the group list afterwards. The group is no longer readable |
-| `removeGroupMember(groupId, userId)` | Admins | Not for yourself; use `leaveGroup` |
-| `setGroupMemberRole(groupId, userId, role)` | Admins | To hand over a group, promote the other person first |
+| `leaveGroup(groupId)`                            | Members | Go to the group list afterwards. The group is no longer readable             |
+| `removeGroupMember(groupId, userId)`             | Admins  | Not for yourself; use `leaveGroup`                                           |
+| `setGroupMemberRole(groupId, userId, role)`      | Admins  | To hand over a group, promote the other person first                         |
 
 Load members with `includeFormer: true` wherever old expenses or payments show names.
 
@@ -116,14 +116,14 @@ Load members with `includeFormer: true` wherever old expenses or payments show n
 
 `@/services/groups/invite.service`
 
-| Function | Who | Returns |
-|---|---|---|
-| `createGroupInvite(groupId, { expiresInHours? })` | Admins | `{ id, link, expiresAt }`. 1-720 hours, 168 by default |
-| `fetchGroupInvites(groupId)` | Admins | `GroupInvite[]` with `status`: `open`, `used`, `revoked` or `expired`. The newest 100 |
-| `revokeGroupInvite(inviteId)` | Admins | Nothing |
-| `fetchInvitePreview(linkOrToken)` | Anyone with the link | Group name, type, member count, who invited, `isMember` |
-| `acceptGroupInvite(linkOrToken)` | Anyone with the link | `{ groupId }` |
-| `parseInviteToken(text)` | | The token in a link, QR code or pasted text, or `null` |
+| Function                                          | Who                  | Returns                                                                               |
+| ------------------------------------------------- | -------------------- | ------------------------------------------------------------------------------------- |
+| `createGroupInvite(groupId, { expiresInHours? })` | Admins               | `{ id, link, expiresAt }`. 1-720 hours, 168 by default                                |
+| `fetchGroupInvites(groupId)`                      | Admins               | `GroupInvite[]` with `status`: `open`, `used`, `revoked` or `expired`. The newest 100 |
+| `revokeGroupInvite(inviteId)`                     | Admins               | Nothing                                                                               |
+| `fetchInvitePreview(linkOrToken)`                 | Anyone with the link | Group name, type, member count, who invited, `isMember`                               |
+| `acceptGroupInvite(linkOrToken)`                  | Anyone with the link | `{ groupId }`                                                                         |
+| `parseInviteToken(text)`                          |                      | The token in a link, QR code or pasted text, or `null`                                |
 
 - **Each link lets one person in.** Inviting three people takes three links or QR codes.
 - **The link is available only once**, in the result of `createGroupInvite`. If it is lost, revoke it and create another.
@@ -136,14 +136,14 @@ Links look like `chillar://join/<token>`. Two things still need doing in the app
 
 `@/services/expenses/expense.repository` and `expense.mutations`
 
-| Function | Who | Returns |
-|---|---|---|
-| `fetchExpensePage(groupId, { includeVoided?, cursor?, limit? })` | Members | A page of `ExpenseReadModel`. Also takes several group IDs |
-| `fetchExpense(expenseId)` | Members | `ExpenseReadModel`, or `null`. Includes voided ones |
-| `fetchGroupExpenses(groupId, { includeVoided? })` | Members | All of them. Prefer pages |
-| `createExpense(input)` | Members | The saved expense |
-| `updateExpense(input)` | Creator, admins | The saved expense |
-| `voidExpense(expenseId)` | Creator, admins | Nothing |
+| Function                                                         | Who             | Returns                                                    |
+| ---------------------------------------------------------------- | --------------- | ---------------------------------------------------------- |
+| `fetchExpensePage(groupId, { includeVoided?, cursor?, limit? })` | Members         | A page of `ExpenseReadModel`. Also takes several group IDs |
+| `fetchExpense(expenseId)`                                        | Members         | `ExpenseReadModel`, or `null`. Includes voided ones        |
+| `fetchGroupExpenses(groupId, { includeVoided? })`                | Members         | All of them. Prefer pages                                  |
+| `createExpense(input)`                                           | Members         | The saved expense                                          |
+| `updateExpense(input)`                                           | Creator, admins | The saved expense                                          |
+| `voidExpense(expenseId)`                                         | Creator, admins | Nothing                                                    |
 
 ```ts
 await createExpense({
@@ -151,7 +151,10 @@ await createExpense({
   clientRequestId,
   description: "Dinner",
   amountPaise: 160_000,
-  payers: [{ userId: bob, amount: 30_000 }, { userId: charlie, amount: 130_000 }],
+  payers: [
+    { userId: bob, amount: 30_000 },
+    { userId: charlie, amount: 130_000 },
+  ],
   split: { type: "equal", participants: [{ userId: alice }, { userId: bob }] },
   notes: null,
 });
@@ -159,12 +162,12 @@ await createExpense({
 
 The four kinds of `split`:
 
-| `type` | Each participant |
-|---|---|
-| `equal` | `{ userId }` |
-| `exact` | `{ userId, amount }` in paise |
+| `type`       | Each participant                                        |
+| ------------ | ------------------------------------------------------- |
+| `equal`      | `{ userId }`                                            |
+| `exact`      | `{ userId, amount }` in paise                           |
 | `percentage` | `{ userId, percentage: "33.33" }`, at most two decimals |
-| `shares` | `{ userId, shares: 2 }`, whole numbers from 1 |
+| `shares`     | `{ userId, shares: 2 }`, whole numbers from 1           |
 
 - **Preview:** `calculateSplit(amountPaise, split)` from `@chillar/core` gives the exact amounts that will be saved. It throws while the input is incomplete.
 - **Validation:** `validateExpenseInput(input)` returns messages for `description`, `amount`, `payers`, `split` and `notes`.
@@ -178,8 +181,8 @@ In `ExpenseReadModel`, `core.payers`, `core.splits` and `core.totalAmount` hold 
 
 `@/services/balances/balance.service`
 
-| Function | Returns |
-|---|---|
+| Function                      | Returns                                                                          |
+| ----------------------------- | -------------------------------------------------------------------------------- |
 | `fetchGroupBalances(groupId)` | `{ balances: [{ userId, balance }], debts: [{ fromUserId, toUserId, amount }] }` |
 
 `balances` covers everyone who was ever in the group. `debts` are suggestions for settling up, the same for everyone. Use one to pre-fill Settle Up.
@@ -190,14 +193,14 @@ In `ExpenseReadModel`, `core.payers`, `core.splits` and `core.totalAmount` hold 
 
 `@/services/settlements/settlement.service` and `payment.repository`
 
-| Function | Who | Returns |
-|---|---|---|
-| `recordSettlement({ groupId, toUserId, amountPaise, clientRequestId, method?, note? })` | Members; the user is always the sender | The pending payment |
-| `confirmSettlement(paymentId)`, `rejectSettlement(paymentId)` | Recipient | The payment |
-| `cancelSettlement(paymentId)` | Sender, while pending | The payment |
-| `fetchPaymentPage(groupId, { status?, cursor?, limit? })` | Members | A page of payments |
-| `fetchPayment(paymentId)` | Members | The payment, or `null` |
-| `fetchPendingPayments()` | Anyone | `{ toConfirm, waiting }` for all groups, with names |
+| Function                                                                                | Who                                    | Returns                                             |
+| --------------------------------------------------------------------------------------- | -------------------------------------- | --------------------------------------------------- |
+| `recordSettlement({ groupId, toUserId, amountPaise, clientRequestId, method?, note? })` | Members; the user is always the sender | The pending payment                                 |
+| `confirmSettlement(paymentId)`, `rejectSettlement(paymentId)`                           | Recipient                              | The payment                                         |
+| `cancelSettlement(paymentId)`                                                           | Sender, while pending                  | The payment                                         |
+| `fetchPaymentPage(groupId, { status?, cursor?, limit? })`                               | Members                                | A page of payments                                  |
+| `fetchPayment(paymentId)`                                                               | Members                                | The payment, or `null`                              |
+| `fetchPendingPayments()`                                                                | Anyone                                 | `{ toConfirm, waiting }` for all groups, with names |
 
 - `method` is `upi`, `cash`, `bank` or `other`.
 - `validateSettlementInput(input)` returns messages for `amount`, `method` and `note`.
@@ -227,24 +230,24 @@ Handle unknown types with a neutral text, because more may be added.
 
 ## Screens
 
-| Screen | Reads | Writes | Look out for |
-|---|---|---|---|
-| Home | `fetchDashboard`, `fetchPendingPayments` | | |
-| Groups | `fetchGroupSummaries` | | `includeArchived` for an archive section |
-| Create Group | | `createGroup` | |
-| Join Group | `fetchInvitePreview` | `acceptGroupInvite` | All `invite_*` reasons, `group_full`, `group_archived` |
-| Group Detail | `fetchGroup`, `fetchGroupMembers`, `fetchGroupBalances`, `fetchExpensePage` | `updateGroup`, `archiveGroup`, `unarchiveGroup`, `leaveGroup` | A `null` group; hide write actions when `archivedAt` is set |
-| Group Members | `fetchGroupMembers`, `fetchGroupBalances` | `removeGroupMember`, `setGroupMemberRole` | `unsettled_balance`, `pending_payments`, `last_admin` |
-| Invite Members | `fetchGroupInvites` | `createGroupInvite`, `revokeGroupInvite` | Admins only; the link is shown once |
-| Add Expense | `fetchGroupMembers` | `createExpense` | `participant_not_member` |
-| Expense Detail | `fetchExpense`, `fetchGroupMembers` with `includeFormer` | `voidExpense` | `former_member` |
-| Edit Expense | `fetchExpense`, `fetchGroupMembers` with `includeFormer` | `updateExpense` | `edited_elsewhere`, `former_member`. Former members' amounts cannot change |
-| Group Balances | `fetchGroupBalances`, `fetchGroupMembers` with `includeFormer` | | |
-| Settle Up | `fetchGroupBalances`, `fetchGroupMembers` | `recordSettlement` | `recipient_not_member` |
-| Payment Confirmation | `fetchPayment` or `fetchPendingPayments` | `confirmSettlement`, `rejectSettlement`, `cancelSettlement` | `payment_resolved` |
-| Payment History | `fetchPaymentPage`, `fetchGroupMembers` with `includeFormer` | | |
-| Activity | `fetchActivity` | | |
-| Profile | `fetchMyProfile` | `updateMyProfile`, `signOut` | |
+| Screen               | Reads                                                                       | Writes                                                        | Look out for                                                               |
+| -------------------- | --------------------------------------------------------------------------- | ------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| Home                 | `fetchDashboard`, `fetchPendingPayments`                                    |                                                               |                                                                            |
+| Groups               | `fetchGroupSummaries`                                                       |                                                               | `includeArchived` for an archive section                                   |
+| Create Group         |                                                                             | `createGroup`                                                 |                                                                            |
+| Join Group           | `fetchInvitePreview`                                                        | `acceptGroupInvite`                                           | All `invite_*` reasons, `group_full`, `group_archived`                     |
+| Group Detail         | `fetchGroup`, `fetchGroupMembers`, `fetchGroupBalances`, `fetchExpensePage` | `updateGroup`, `archiveGroup`, `unarchiveGroup`, `leaveGroup` | A `null` group; hide write actions when `archivedAt` is set                |
+| Group Members        | `fetchGroupMembers`, `fetchGroupBalances`                                   | `removeGroupMember`, `setGroupMemberRole`                     | `unsettled_balance`, `pending_payments`, `last_admin`                      |
+| Invite Members       | `fetchGroupInvites`                                                         | `createGroupInvite`, `revokeGroupInvite`                      | Admins only; the link is shown once                                        |
+| Add Expense          | `fetchGroupMembers`                                                         | `createExpense`                                               | `participant_not_member`                                                   |
+| Expense Detail       | `fetchExpense`, `fetchGroupMembers` with `includeFormer`                    | `voidExpense`                                                 | `former_member`                                                            |
+| Edit Expense         | `fetchExpense`, `fetchGroupMembers` with `includeFormer`                    | `updateExpense`                                               | `edited_elsewhere`, `former_member`. Former members' amounts cannot change |
+| Group Balances       | `fetchGroupBalances`, `fetchGroupMembers` with `includeFormer`              |                                                               |                                                                            |
+| Settle Up            | `fetchGroupBalances`, `fetchGroupMembers`                                   | `recordSettlement`                                            | `recipient_not_member`                                                     |
+| Payment Confirmation | `fetchPayment` or `fetchPendingPayments`                                    | `confirmSettlement`, `rejectSettlement`, `cancelSettlement`   | `payment_resolved`                                                         |
+| Payment History      | `fetchPaymentPage`, `fetchGroupMembers` with `includeFormer`                |                                                               |                                                                            |
+| Activity             | `fetchActivity`                                                             |                                                               |                                                                            |
+| Profile              | `fetchMyProfile`                                                            | `updateMyProfile`, `signOut`                                  |                                                                            |
 
 ## Loading and refreshing
 
@@ -252,13 +255,13 @@ Handle unknown types with a neutral text, because more may be added.
 
 Nothing updates live, so reload after a change:
 
-| After | Reload |
-|---|---|
-| Creating, editing or voiding an expense | Balances, expense list, group summaries, activity |
-| Recording or cancelling a payment | Pending payments, payment list, activity. Balances do not change |
-| Confirming a payment | The same, plus balances and group summaries |
-| Joining, leaving, removing, changing a role | Members, group summaries, activity |
-| Editing or archiving a group | Group, group summaries |
-| Changing the profile | Anything showing the user's name |
+| After                                       | Reload                                                           |
+| ------------------------------------------- | ---------------------------------------------------------------- |
+| Creating, editing or voiding an expense     | Balances, expense list, group summaries, activity                |
+| Recording or cancelling a payment           | Pending payments, payment list, activity. Balances do not change |
+| Confirming a payment                        | The same, plus balances and group summaries                      |
+| Joining, leaving, removing, changing a role | Members, group summaries, activity                               |
+| Editing or archiving a group                | Group, group summaries                                           |
+| Changing the profile                        | Anything showing the user's name                                 |
 
 Screens reached by navigating back reload by themselves. Call `refresh()` only for the screen that stays open.
